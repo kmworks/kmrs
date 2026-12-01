@@ -2358,6 +2358,70 @@ mod tests {
         assert_eq!(json(&bytes), serde_json::json!([]));
     }
 
+    #[tokio::test]
+    async fn epub_bookmarks_emit_events_only_on_actual_changes() {
+        let state = test_state_with_settings();
+        seed_library(&state.db, "lib");
+        seed_series(&state.db, "s", "lib");
+        seed_book(&state.db, "b", "s", "lib", "file:/book.epub");
+        seed_user(&state.db, "a@example.org", "pw", false);
+        let mut events = state.events.subscribe();
+        let app = test_router(state.clone());
+        let a = basic("a@example.org", "pw");
+        let path = "/api/v1/books/b/bookmarks";
+        let item = format!("{path}/550e8400-e29b-41d4-a716-446655440000");
+        let mut body = serde_json::json!({
+            "chapterIndex": 2, "chapterHref": "Text/chapter3.xhtml",
+            "chapterFraction": 0.5, "totalProgression": 0.2,
+            "chapterTitle": "Chapter 3", "createdAt": "2026-11-26T10:00:00Z"
+        });
+
+        let (status, _, bytes) = call(&app, "PUT", &item, Some(&a), Some(body.to_string())).await;
+        assert_eq!(status, StatusCode::OK);
+        let saved = json(&bytes);
+        assert!(saved["modifiedAt"].as_str().is_some());
+        assert!(matches!(
+            events.try_recv().unwrap(),
+            crate::events::DomainEvent::EpubBookmarkAdded(ref event)
+                if event.bookmark_id == saved["id"].as_str().unwrap()
+        ));
+
+        // Retrying the same mutation changes neither the timestamp nor the event stream.
+        let (status, _, bytes) = call(&app, "PUT", &item, Some(&a), Some(body.to_string())).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json(&bytes)["modifiedAt"], saved["modifiedAt"]);
+        assert!(events.try_recv().is_err());
+
+        body["chapterTitle"] = serde_json::json!("Changed");
+        let (status, _, bytes) = call(&app, "PUT", &item, Some(&a), Some(body.to_string())).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json(&bytes)["chapterTitle"], "Changed");
+        assert!(matches!(
+            events.try_recv().unwrap(),
+            crate::events::DomainEvent::EpubBookmarkChanged(ref event)
+                if event.bookmark_id == saved["id"].as_str().unwrap()
+        ));
+        let (_, _, bytes) = call(&app, "GET", path, Some(&a), None).await;
+        assert_eq!(json(&bytes).as_array().unwrap().len(), 1);
+
+        assert_eq!(
+            call(&app, "DELETE", &item, Some(&a), None).await.0,
+            StatusCode::NO_CONTENT
+        );
+        assert!(matches!(
+            events.try_recv().unwrap(),
+            crate::events::DomainEvent::EpubBookmarkDeleted(ref event)
+                if event.bookmark_id == saved["id"].as_str().unwrap() && event.book_id == "b"
+        ));
+        assert_eq!(
+            call(&app, "DELETE", &item, Some(&a), None).await.0,
+            StatusCode::NO_CONTENT
+        );
+        assert!(events.try_recv().is_err());
+        let (_, _, bytes) = call(&app, "GET", path, Some(&a), None).await;
+        assert_eq!(json(&bytes), serde_json::json!([]));
+    }
+
     fn test_router(state: AppState) -> Router {
         Router::new()
             .merge(router())

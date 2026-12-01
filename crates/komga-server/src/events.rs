@@ -1,6 +1,7 @@
 //! Domain events, ported from `domain/model/DomainEvent.kt`, plus the broadcast bus used to
 //! fan them out (Spring's `ApplicationEventPublisher` equivalent).
 
+use komga_core::dto::bookmark::EpubBookmark;
 use komga_core::model::book::Book;
 use komga_core::model::collection::SeriesCollection;
 use komga_core::model::library::Library;
@@ -44,6 +45,9 @@ pub enum DomainEvent {
 
     ReadProgressChanged(ReadProgress),
     ReadProgressDeleted(ReadProgress),
+    EpubBookmarkAdded(EpubBookmarkEvent),
+    EpubBookmarkChanged(EpubBookmarkEvent),
+    EpubBookmarkDeleted(EpubBookmarkEvent),
     ReadProgressSeriesChanged {
         series_id: String,
         user_id: String,
@@ -83,6 +87,41 @@ pub enum DomainEvent {
 pub struct SmartListEvent {
     pub smart_list: SmartList,
     pub shared_with_user_ids: Vec<String>,
+}
+
+/// Bookmark change metadata: the location stays in the REST response, while SSE
+/// tells the owning user which item changed or disappeared.
+#[derive(Debug, Clone)]
+pub struct EpubBookmarkEvent {
+    pub user_id: String,
+    pub book_id: String,
+    pub bookmark_id: String,
+    pub modified_at: time::OffsetDateTime,
+}
+
+impl EpubBookmarkEvent {
+    pub fn from_bookmark(user_id: String, bookmark: &EpubBookmark) -> Self {
+        Self {
+            user_id,
+            book_id: bookmark.book_id.clone(),
+            bookmark_id: bookmark.id.clone(),
+            modified_at: bookmark.modified_at,
+        }
+    }
+
+    pub fn deleted(
+        user_id: String,
+        book_id: String,
+        bookmark_id: String,
+        modified_at: time::OffsetDateTime,
+    ) -> Self {
+        Self {
+            user_id,
+            book_id,
+            bookmark_id,
+            modified_at,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

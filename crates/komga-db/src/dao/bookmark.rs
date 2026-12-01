@@ -1,9 +1,40 @@
 //! User-owned EPUB bookmarks in kmrs.sqlite.
 use crate::{pool::Database, Result};
-use komga_core::dto::bookmark::{EpubBookmark, EpubBookmarkLocation};
+use komga_core::{
+    dto::bookmark::{EpubBookmark, EpubBookmarkLocation},
+    time_codec,
+};
+use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
 
 pub struct BookmarkDao {
     db: Database,
+}
+
+#[derive(Debug)]
+pub enum BookmarkSave {
+    Added(EpubBookmark),
+    Changed(EpubBookmark),
+    Unchanged(EpubBookmark),
+}
+
+#[derive(Debug)]
+pub enum BookmarkDelete {
+    Deleted,
+    Missing,
+}
+
+fn read_row(book_id: &str, row: &Row<'_>) -> rusqlite::Result<EpubBookmark> {
+    let id = row.get::<_, String>(0)?;
+    let location = row.get::<_, String>(1)?;
+    let location = serde_json::from_str::<EpubBookmarkLocation>(&location).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(1, rusqlite::types::Type::Text, Box::new(error))
+    })?;
+    Ok(EpubBookmark {
+        id,
+        book_id: book_id.into(),
+        modified_at: super::get_datetime(row, 2)?,
+        location,
+    })
 }
 
 impl BookmarkDao {
@@ -13,20 +44,13 @@ impl BookmarkDao {
 
     pub fn list(&self, user_id: &str, book_id: &str) -> Result<Vec<EpubBookmark>> {
         let conn = self.db.ro()?;
-        let mut stmt = conn
-            .prepare("SELECT ID, LOCATION FROM EPUB_BOOKMARK WHERE USER_ID = ? AND BOOK_ID = ?")?;
-        let rows = stmt.query_map([user_id, book_id], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
-        })?;
+        let mut stmt = conn.prepare(
+            "SELECT ID, LOCATION, MODIFIED_AT FROM EPUB_BOOKMARK WHERE USER_ID = ? AND BOOK_ID = ?",
+        )?;
+        let rows = stmt.query_map([user_id, book_id], |row| read_row(book_id, row))?;
         let mut bookmarks = Vec::new();
         for row in rows {
-            let (id, location) = row?;
-            bookmarks.push(EpubBookmark {
-                id,
-                book_id: book_id.into(),
-                location: serde_json::from_str::<EpubBookmarkLocation>(&location)
-                    .map_err(std::io::Error::other)?,
-            });
+            bookmarks.push(row?);
         }
         bookmarks.sort_by(|a, b| {
             a.location
@@ -42,28 +66,89 @@ impl BookmarkDao {
         Ok(bookmarks)
     }
 
-    pub fn save(&self, user_id: &str, bookmark: &EpubBookmark) -> Result<()> {
-        self.db.rw()?.execute(
-            "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) VALUES (?, ?, ?, ?) ON CONFLICT (USER_ID, BOOK_ID, ID) DO UPDATE SET LOCATION = excluded.LOCATION",
-            rusqlite::params![user_id, bookmark.book_id, bookmark.id, serde_json::to_string(&bookmark.location).map_err(std::io::Error::other)?],
+    /// Saves a client location with a server timestamp. Repeating an identical write
+    /// returns the existing bookmark unchanged so retries do not emit duplicate events.
+    pub fn save(
+        &self,
+        user_id: &str,
+        book_id: &str,
+        id: &str,
+        location: &EpubBookmarkLocation,
+    ) -> Result<BookmarkSave> {
+        let mut conn = self.db.rw()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let existing = Self::find_on(&tx, user_id, book_id, id)?;
+        if let Some(existing) = &existing {
+            if &existing.location == location {
+                return Ok(BookmarkSave::Unchanged(existing.clone()));
+            }
+        }
+
+        let modified_at = time_codec::now_utc();
+        let location_json = serde_json::to_string(location).map_err(std::io::Error::other)?;
+        tx.execute(
+            "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION, MODIFIED_AT) \
+             VALUES (?, ?, ?, ?, ?) \
+             ON CONFLICT (USER_ID, BOOK_ID, ID) DO UPDATE SET \
+             LOCATION = excluded.LOCATION, MODIFIED_AT = excluded.MODIFIED_AT",
+            params![
+                user_id,
+                book_id,
+                id,
+                location_json,
+                time_codec::format_datetime(modified_at),
+            ],
         )?;
-        Ok(())
+        let bookmark = EpubBookmark {
+            id: id.into(),
+            book_id: book_id.into(),
+            modified_at,
+            location: location.clone(),
+        };
+        tx.commit()?;
+        Ok(if existing.is_none() {
+            BookmarkSave::Added(bookmark)
+        } else {
+            BookmarkSave::Changed(bookmark)
+        })
     }
 
-    pub fn delete(&self, user_id: &str, book_id: &str, id: &str) -> Result<()> {
-        self.db.rw()?.execute(
+    pub fn delete(&self, user_id: &str, book_id: &str, id: &str) -> Result<BookmarkDelete> {
+        let mut conn = self.db.rw()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if Self::find_on(&tx, user_id, book_id, id)?.is_none() {
+            return Ok(BookmarkDelete::Missing);
+        }
+        tx.execute(
             "DELETE FROM EPUB_BOOKMARK WHERE USER_ID = ? AND BOOK_ID = ? AND ID = ?",
             [user_id, book_id, id],
         )?;
-        Ok(())
+        tx.commit()?;
+        Ok(BookmarkDelete::Deleted)
+    }
+
+    fn find_on(
+        conn: &Connection,
+        user_id: &str,
+        book_id: &str,
+        id: &str,
+    ) -> Result<Option<EpubBookmark>> {
+        conn.query_row(
+            "SELECT ID, LOCATION, MODIFIED_AT FROM EPUB_BOOKMARK \
+             WHERE USER_ID = ? AND BOOK_ID = ? AND ID = ?",
+            [user_id, book_id, id],
+            |row| read_row(book_id, row),
+        )
+        .optional()
+        .map_err(Into::into)
     }
 
     /// Preserve the source until the caller has successfully deleted the old book.
     /// A retry must not overwrite a bookmark already edited on the replacement book.
     pub fn copy_to_book(&self, source_id: &str, target_id: &str) -> Result<()> {
         self.db.rw()?.execute(
-            "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) \
-             SELECT USER_ID, ?, ID, LOCATION FROM EPUB_BOOKMARK WHERE BOOK_ID = ? \
+            "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION, MODIFIED_AT) \
+             SELECT USER_ID, ?, ID, LOCATION, MODIFIED_AT FROM EPUB_BOOKMARK WHERE BOOK_ID = ? \
              ON CONFLICT (USER_ID, BOOK_ID, ID) DO NOTHING",
             [target_id, source_id],
         )?;
@@ -93,36 +178,48 @@ mod tests {
     use super::*;
     use crate::{Migrator, Placeholders};
 
-    #[test]
-    fn copying_bookmarks_preserves_owners_and_target_edits_on_retry() {
+    fn test_dao() -> BookmarkDao {
         let db = Database::open_in_memory(false).unwrap();
         Migrator::new(&crate::kmrs_migrations(), Placeholders::default())
             .migrate(&db.rw().unwrap())
             .unwrap();
-        let dao = BookmarkDao::new(db);
-        let mut bookmark = EpubBookmark {
-            id: "id".into(),
-            book_id: "source".into(),
-            location: EpubBookmarkLocation {
-                chapter_index: 0,
-                chapter_href: "chapter.xhtml".into(),
-                chapter_fraction: 0.5,
-                total_progression: 0.5,
-                chapter_title: None,
-                created_at: time::OffsetDateTime::now_utc(),
-            },
-        };
+        BookmarkDao::new(db)
+    }
+
+    fn location(chapter_index: i32) -> EpubBookmarkLocation {
+        EpubBookmarkLocation {
+            chapter_index,
+            chapter_href: "chapter.xhtml".into(),
+            chapter_fraction: 0.5,
+            total_progression: 0.5,
+            chapter_title: None,
+            created_at: time::OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+
+    fn saved(result: BookmarkSave) -> EpubBookmark {
+        match result {
+            BookmarkSave::Added(bookmark)
+            | BookmarkSave::Changed(bookmark)
+            | BookmarkSave::Unchanged(bookmark) => bookmark,
+        }
+    }
+
+    #[test]
+    fn copying_bookmarks_preserves_owners_and_target_edits_on_retry() {
+        let dao = test_dao();
         for user in ["a", "b"] {
-            dao.save(user, &bookmark).unwrap();
+            saved(dao.save(user, "source", "id", &location(0)).unwrap());
         }
         dao.copy_to_book("source", "target").unwrap();
         for user in ["a", "b"] {
             assert_eq!(dao.list(user, "source").unwrap().len(), 1);
             assert_eq!(dao.list(user, "target").unwrap().len(), 1);
         }
-        bookmark.book_id = "target".into();
-        bookmark.location.chapter_title = Some("Edited".into());
-        dao.save("a", &bookmark).unwrap();
+
+        let mut edited = location(0);
+        edited.chapter_title = Some("Edited".into());
+        saved(dao.save("a", "target", "id", &edited).unwrap());
         dao.copy_to_book("source", "target").unwrap();
         dao.delete_by_books(&["source".into()]).unwrap();
         assert_eq!(
@@ -140,28 +237,10 @@ mod tests {
 
     #[test]
     fn bookmarks_sort_replace_and_cleanup_by_owner_or_book() {
-        let db = Database::open_in_memory(false).unwrap();
-        Migrator::new(&crate::kmrs_migrations(), Placeholders::default())
-            .migrate(&db.rw().unwrap())
-            .unwrap();
-        let dao = BookmarkDao::new(db);
-        let mut bookmark = EpubBookmark {
-            id: "first".into(),
-            book_id: "book".into(),
-            location: EpubBookmarkLocation {
-                chapter_index: 2,
-                chapter_href: "chapter.xhtml".into(),
-                chapter_fraction: 0.5,
-                total_progression: 0.5,
-                chapter_title: None,
-                created_at: time::OffsetDateTime::now_utc(),
-            },
-        };
-        dao.save("a", &bookmark).unwrap();
-        dao.save("b", &bookmark).unwrap();
-        bookmark.id = "second".into();
-        bookmark.location.chapter_index = 1;
-        dao.save("a", &bookmark).unwrap();
+        let dao = test_dao();
+        saved(dao.save("a", "book", "first", &location(2)).unwrap());
+        saved(dao.save("b", "book", "first", &location(2)).unwrap());
+        saved(dao.save("a", "book", "second", &location(1)).unwrap());
         assert_eq!(
             dao.list("a", "book")
                 .unwrap()
@@ -170,18 +249,54 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["second", "first"]
         );
-        bookmark.location.chapter_title = Some("Updated".into());
-        dao.save("a", &bookmark).unwrap();
-        let saved = dao.list("a", "book").unwrap();
-        assert_eq!(saved.len(), 2);
-        assert_eq!(saved[0].location.chapter_title.as_deref(), Some("Updated"));
+
+        let mut edited = location(2);
+        edited.chapter_title = Some("Updated".into());
+        saved(dao.save("a", "book", "first", &edited).unwrap());
+        let saved_rows = dao.list("a", "book").unwrap();
+        assert_eq!(saved_rows.len(), 2);
+        assert_eq!(
+            saved_rows[1].location.chapter_title.as_deref(),
+            Some("Updated")
+        );
         dao.delete_by_user("a").unwrap();
         assert!(dao.list("a", "book").unwrap().is_empty());
         assert_eq!(dao.list("b", "book").unwrap().len(), 1);
-        bookmark.book_id = "other".into();
-        dao.save("b", &bookmark).unwrap();
+        saved(dao.save("b", "other", "first", &location(2)).unwrap());
         dao.delete_by_books(&["book".into()]).unwrap();
         assert!(dao.list("b", "book").unwrap().is_empty());
         assert_eq!(dao.list("b", "other").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn modified_timestamps_idempotency_and_delete() {
+        let dao = test_dao();
+        let first = saved(dao.save("a", "book", "id", &location(0)).unwrap());
+        assert!(first.modified_at > time::OffsetDateTime::UNIX_EPOCH);
+        assert!(matches!(
+            dao.save("a", "book", "id", &location(0)).unwrap(),
+            BookmarkSave::Unchanged(bookmark) if bookmark.modified_at == first.modified_at
+        ));
+
+        let updated = saved(dao.save("a", "book", "id", &location(1)).unwrap());
+        assert!(updated.modified_at >= first.modified_at);
+        assert_eq!(updated.location.chapter_index, 1);
+        assert!(matches!(
+            dao.delete("b", "book", "id").unwrap(),
+            BookmarkDelete::Missing
+        ));
+        assert!(matches!(
+            dao.delete("a", "book", "id").unwrap(),
+            BookmarkDelete::Deleted
+        ));
+        assert!(dao.list("a", "book").unwrap().is_empty());
+        assert!(matches!(
+            dao.delete("a", "book", "id").unwrap(),
+            BookmarkDelete::Missing
+        ));
+        assert!(matches!(
+            dao.save("a", "book", "id", &location(2)).unwrap(),
+            BookmarkSave::Added(_)
+        ));
     }
 }
