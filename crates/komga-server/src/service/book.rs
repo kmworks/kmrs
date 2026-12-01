@@ -2115,19 +2115,22 @@ mod tests {
         seed_series(&state, "lib1", "s1");
         let book = seed_book(&state, "lib1", "s1", "file:/l/s/v01.epub", 1);
         let bookmarks = komga_db::dao::bookmark::BookmarkDao::new(state.kmrs_db.clone());
-        let bookmark = komga_core::dto::bookmark::EpubBookmark {
-            id: "550e8400-e29b-41d4-a716-446655440000".into(),
-            book_id: book.id.clone(),
-            location: komga_core::dto::bookmark::EpubBookmarkLocation {
-                chapter_index: 0,
-                chapter_href: "chapter.xhtml".into(),
-                chapter_fraction: 0.5,
-                total_progression: 0.5,
-                chapter_title: None,
-                created_at: komga_core::time_codec::now_utc(),
-            },
+        let location = komga_core::dto::bookmark::EpubBookmarkLocation {
+            chapter_index: 0,
+            chapter_href: "chapter.xhtml".into(),
+            chapter_fraction: 0.5,
+            total_progression: 0.5,
+            chapter_title: None,
+            created_at: komga_core::time_codec::now_utc(),
         };
-        bookmarks.save("u1", &bookmark).unwrap();
+        bookmarks
+            .save(
+                "u1",
+                &book.id,
+                "550e8400-e29b-41d4-a716-446655440000",
+                &location,
+            )
+            .unwrap();
         state.db.rw().unwrap().execute_batch("CREATE TRIGGER reject_book_delete BEFORE DELETE ON BOOK BEGIN SELECT RAISE(ABORT, 'test deletion failure'); END;").unwrap();
         assert!(delete_one(&state, &book).is_err());
         assert!(BookDao::new(state.db.clone())

@@ -6,11 +6,14 @@ use serde::{Deserialize, Serialize};
 pub struct EpubBookmark {
     pub id: String,
     pub book_id: String,
+    /// Server timestamp of the latest create or update.
+    #[serde(with = "time::serde::rfc3339")]
+    pub modified_at: time::OffsetDateTime,
     #[serde(flatten)]
     pub location: EpubBookmarkLocation,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EpubBookmarkLocation {
     pub chapter_index: i32,

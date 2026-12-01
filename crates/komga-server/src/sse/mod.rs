@@ -3,7 +3,7 @@
 pub mod dto;
 
 use crate::auth::RequireAuth;
-use crate::events::{DomainEvent, SmartListEvent};
+use crate::events::{DomainEvent, EpubBookmarkEvent, SmartListEvent};
 use crate::state::AppState;
 use axum::body::Body;
 use axum::extract::State;
@@ -461,6 +461,18 @@ async fn prepare_event(state: &AppState, event: DomainEvent) -> Option<Outgoing>
         DomainEvent::ReadProgressDeleted(p) => {
             out!("ReadProgressDeleted", dto::ReadProgressSseDto { book_id: p.book_id, user_id: p.user_id.clone() }, user p.user_id)
         }
+        DomainEvent::EpubBookmarkAdded(e) => {
+            let user_id = e.user_id.clone();
+            out!("EpubBookmarkAdded", epub_bookmark_sse(&e), user user_id)
+        }
+        DomainEvent::EpubBookmarkChanged(e) => {
+            let user_id = e.user_id.clone();
+            out!("EpubBookmarkChanged", epub_bookmark_sse(&e), user user_id)
+        }
+        DomainEvent::EpubBookmarkDeleted(e) => {
+            let user_id = e.user_id.clone();
+            out!("EpubBookmarkDeleted", epub_bookmark_sse(&e), user user_id)
+        }
         DomainEvent::ReadProgressSeriesChanged { series_id, user_id } => {
             out!("ReadProgressSeriesChanged", dto::ReadProgressSeriesSseDto { series_id, user_id: user_id.clone() }, user user_id)
         }
@@ -545,6 +557,15 @@ async fn prepare_event(state: &AppState, event: DomainEvent) -> Option<Outgoing>
         DomainEvent::UserDeleted(u) => {
             out!("SessionExpired", dto::SessionExpiredDto { user_id: u.id.clone() }, user u.id)
         }
+    }
+}
+
+fn epub_bookmark_sse(event: &EpubBookmarkEvent) -> dto::EpubBookmarkSseDto {
+    dto::EpubBookmarkSseDto {
+        book_id: event.book_id.clone(),
+        bookmark_id: event.bookmark_id.clone(),
+        user_id: event.user_id.clone(),
+        modified_at: event.modified_at,
     }
 }
 
@@ -1296,6 +1317,63 @@ mod tests {
         assert!(
             !acc.contains("ReadProgressChanged"),
             "other user received ReadProgressChanged: {acc:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn epub_bookmark_events_are_user_only() {
+        let state = test_state();
+        let owner_id = insert_user(&state.db, "owner@komga.org", false);
+        insert_api_key(&state.db, &owner_id, "owner-key");
+        let other_id = insert_user(&state.db, "other@komga.org", false);
+        insert_api_key(&state.db, &other_id, "other-key");
+        let mut owner_body = connect(&state, "owner-key").await;
+        let mut other_body = connect(&state, "other-key").await;
+        wait_subscribed_count(&state, 2).await;
+
+        let event = EpubBookmarkEvent {
+            user_id: owner_id.clone(),
+            book_id: "b1".into(),
+            bookmark_id: "bookmark1".into(),
+            modified_at: time::OffsetDateTime::UNIX_EPOCH,
+        };
+        state
+            .events
+            .send(DomainEvent::EpubBookmarkAdded(event.clone()))
+            .unwrap();
+        state
+            .events
+            .send(DomainEvent::EpubBookmarkChanged(event.clone()))
+            .unwrap();
+        state
+            .events
+            .send(DomainEvent::EpubBookmarkDeleted(event))
+            .unwrap();
+
+        let acc = read_until(
+            &mut owner_body,
+            "event:EpubBookmarkDeleted",
+            Duration::from_secs(2),
+        )
+        .await;
+        for name in [
+            "EpubBookmarkAdded",
+            "EpubBookmarkChanged",
+            "EpubBookmarkDeleted",
+        ] {
+            assert!(
+                acc.contains(&format!("event:{name}")),
+                "missing {name}: {acc:?}"
+            );
+        }
+        assert!(acc.contains(&format!(
+            "\"bookId\":\"b1\",\"bookmarkId\":\"bookmark1\",\"userId\":\"{owner_id}\",\"modifiedAt\":\"1970-01-01T00:00:00Z\""
+        )), "unexpected payload: {acc:?}");
+
+        let acc = read_for(&mut other_body, Duration::from_millis(150)).await;
+        assert!(
+            !acc.contains("EpubBookmark"),
+            "other user received private bookmark events: {acc:?}"
         );
     }
 

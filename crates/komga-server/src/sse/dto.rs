@@ -69,6 +69,16 @@ pub struct ReadProgressSseDto {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct EpubBookmarkSseDto {
+    pub book_id: String,
+    pub bookmark_id: String,
+    pub user_id: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub modified_at: time::OffsetDateTime,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReadProgressSeriesSseDto {
     pub series_id: String,
     pub user_id: String,

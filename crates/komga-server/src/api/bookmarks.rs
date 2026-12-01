@@ -1,12 +1,21 @@
 //! Per-user EPUB bookmark storage for reader clients.
-use crate::{api::restriction, auth::RequireAuth, error::ApiError, state::AppState};
+use crate::{
+    api::restriction,
+    auth::RequireAuth,
+    error::ApiError,
+    events::{DomainEvent, EpubBookmarkEvent},
+    state::AppState,
+};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
     routing, Json, Router,
 };
 use komga_core::dto::bookmark::{EpubBookmark, EpubBookmarkLocation};
-use komga_db::dao::{book::BookDao, bookmark::BookmarkDao};
+use komga_db::dao::{
+    book::BookDao,
+    bookmark::{BookmarkDao, BookmarkDelete, BookmarkSave},
+};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -63,12 +72,20 @@ async fn save(
     {
         return Err(ApiError::bad_request("Invalid EPUB bookmark location"));
     }
-    let bookmark = EpubBookmark {
-        id,
-        book_id,
-        location,
+
+    let user_id = auth.0.user.id;
+    let result = BookmarkDao::new(state.kmrs_db).save(&user_id, &book_id, &id, &location)?;
+    let (bookmark, added) = match result {
+        BookmarkSave::Added(bookmark) => (bookmark, true),
+        BookmarkSave::Changed(bookmark) => (bookmark, false),
+        BookmarkSave::Unchanged(bookmark) => return Ok(Json(bookmark)),
     };
-    BookmarkDao::new(state.kmrs_db).save(&auth.0.user.id, &bookmark)?;
+    let event = EpubBookmarkEvent::from_bookmark(user_id, &bookmark);
+    let _ = state.events.send(if added {
+        DomainEvent::EpubBookmarkAdded(event)
+    } else {
+        DomainEvent::EpubBookmarkChanged(event)
+    });
     Ok(Json(bookmark))
 }
 
@@ -78,6 +95,14 @@ async fn delete(
     Path((book_id, id)): Path<(String, String)>,
 ) -> Result<StatusCode, ApiError> {
     check_book(&state, &auth, &book_id)?;
-    BookmarkDao::new(state.kmrs_db).delete(&auth.0.user.id, &book_id, &bookmark_id(&id)?)?;
+    let id = bookmark_id(&id)?;
+    let user_id = auth.0.user.id;
+    if let BookmarkDelete::Deleted(modified_at) =
+        BookmarkDao::new(state.kmrs_db).delete(&user_id, &book_id, &id)?
+    {
+        let _ = state.events.send(DomainEvent::EpubBookmarkDeleted(
+            EpubBookmarkEvent::deleted(user_id, book_id, id, modified_at),
+        ));
+    }
     Ok(StatusCode::NO_CONTENT)
 }

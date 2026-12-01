@@ -921,19 +921,18 @@ mod tests {
         let env = setup("upgrade");
         let old = seed_upgrade_target(&env);
         let bookmarks = komga_db::dao::bookmark::BookmarkDao::new(env.state.kmrs_db.clone());
-        let bookmark = komga_core::dto::bookmark::EpubBookmark {
-            id: "550e8400-e29b-41d4-a716-446655440000".into(),
-            book_id: old.id.clone(),
-            location: komga_core::dto::bookmark::EpubBookmarkLocation {
-                chapter_index: 0,
-                chapter_href: "chapter.xhtml".into(),
-                chapter_fraction: 0.5,
-                total_progression: 0.5,
-                chapter_title: None,
-                created_at: time_codec::now_utc(),
-            },
+        let bookmark_id = "550e8400-e29b-41d4-a716-446655440000";
+        let location = komga_core::dto::bookmark::EpubBookmarkLocation {
+            chapter_index: 0,
+            chapter_href: "chapter.xhtml".into(),
+            chapter_fraction: 0.5,
+            total_progression: 0.5,
+            chapter_title: None,
+            created_at: time_codec::now_utc(),
         };
-        bookmarks.save("u1", &bookmark).unwrap();
+        bookmarks
+            .save("u1", &old.id, bookmark_id, &location)
+            .unwrap();
         let src = env.outside.join("old.cbz");
         std::fs::copy(fixtures().join("archives/zip.zip"), &src).unwrap();
         let mut rx = events(&env.state);
@@ -951,10 +950,10 @@ mod tests {
         // old book deleted, new book present with the same name
         let saved = bookmarks.list("u1", &book.id).unwrap();
         assert_eq!(saved.len(), 1);
-        assert_eq!(saved[0].id, bookmark.id);
+        assert_eq!(saved[0].id, bookmark_id);
         assert_eq!(
             serde_json::to_value(&saved[0].location).unwrap(),
-            serde_json::to_value(&bookmark.location).unwrap()
+            serde_json::to_value(&location).unwrap()
         );
         assert!(bookmarks.list("u1", &old.id).unwrap().is_empty());
 

@@ -172,6 +172,9 @@ fn event_name(event: &DomainEvent) -> Option<&'static str> {
         | DomainEvent::SmartListUpdated(_)
         | DomainEvent::SmartListDeleted(_)
         | DomainEvent::SmartListThumbnailChanged(_)
+        | DomainEvent::EpubBookmarkAdded(_)
+        | DomainEvent::EpubBookmarkChanged(_)
+        | DomainEvent::EpubBookmarkDeleted(_)
         | DomainEvent::FileDeletionCompleted(_) => return None,
     };
     Some(name)
@@ -631,6 +634,9 @@ async fn event_payload(
         | DomainEvent::SmartListUpdated(_)
         | DomainEvent::SmartListDeleted(_)
         | DomainEvent::SmartListThumbnailChanged(_)
+        | DomainEvent::EpubBookmarkAdded(_)
+        | DomainEvent::EpubBookmarkChanged(_)
+        | DomainEvent::EpubBookmarkDeleted(_)
         | DomainEvent::FileDeletionCompleted(_) => return None,
     };
     let (name, data) = value;
