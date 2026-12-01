@@ -254,65 +254,46 @@ fn epub_bookmark_modified_at_migration_backfills_existing_rows() {
     Migrator::new(&before, Placeholders::default())
         .migrate(&conn)
         .unwrap();
-    conn.execute(
-        "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) VALUES (?, ?, ?, ?)",
-        [
-            "u1",
-            "b1",
+    for (id, location) in [
+        (
             "bookmark1",
             r#"{"chapterIndex":0,"chapterHref":"chapter.xhtml","chapterFraction":0.5,"totalProgression":0.5,"chapterTitle":null,"createdAt":"2026-11-26T10:00:00Z"}"#,
-        ],
-    )
-    .unwrap();
+        ),
+        ("bookmark2", "{}"),
+    ] {
+        conn.execute(
+            "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) VALUES ('u1', 'b1', ?1, ?2)",
+            [id, location],
+        )
+        .unwrap();
+    }
 
     let applied = Migrator::new(&kmrs_migrations(), Placeholders::default())
         .migrate(&conn)
         .unwrap();
     assert_eq!(applied, 1);
-    let modified_at: String = conn
-        .query_row("SELECT MODIFIED_AT FROM EPUB_BOOKMARK", [], |row| {
-            row.get(0)
-        })
-        .unwrap();
-    assert_eq!(modified_at, "2026-11-26T10:00:00Z");
-}
-
-#[test]
-fn epub_bookmark_modified_at_migration_tolerates_missing_created_at() {
-    let conn = Connection::open_in_memory().unwrap();
-    let before: Vec<_> = kmrs_migrations()
-        .into_iter()
-        .filter(|migration| {
-            !matches!(migration, komga_db::migrate::Migration::Sql(sql) if sql.file_name == "V20261201120000__epub_bookmark_modified_at.sql")
-        })
-        .collect();
-    Migrator::new(&before, Placeholders::default())
-        .migrate(&conn)
-        .unwrap();
-    conn.execute(
-        "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) VALUES ('u1', 'b1', 'bookmark1', '{}')",
-        [],
-    )
-    .unwrap();
-
-    Migrator::new(&kmrs_migrations(), Placeholders::default())
-        .migrate(&conn)
-        .unwrap();
-    let modified_at: String = conn
-        .query_row("SELECT MODIFIED_AT FROM EPUB_BOOKMARK", [], |row| {
-            row.get(0)
-        })
-        .unwrap();
-    assert_eq!(modified_at, "1970-01-01T00:00:00Z");
+    for (id, expected) in [
+        ("bookmark1", "2026-11-26T10:00:00Z"),
+        ("bookmark2", "1970-01-01T00:00:00Z"),
+    ] {
+        let modified_at: String = conn
+            .query_row(
+                "SELECT MODIFIED_AT FROM EPUB_BOOKMARK WHERE ID = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(modified_at, expected);
+    }
 
     conn.execute(
-        "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) VALUES ('u1', 'b1', 'bookmark2', '{}')",
+        "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) VALUES ('u1', 'b1', 'bookmark3', '{}')",
         [],
     )
     .unwrap();
     let default_modified_at: String = conn
         .query_row(
-            "SELECT MODIFIED_AT FROM EPUB_BOOKMARK WHERE ID = 'bookmark2'",
+            "SELECT MODIFIED_AT FROM EPUB_BOOKMARK WHERE ID = 'bookmark3'",
             [],
             |row| row.get(0),
         )

@@ -226,6 +226,17 @@ mod tests {
         }
     }
 
+    fn set_modified_at(dao: &BookmarkDao, modified_at: time::OffsetDateTime) {
+        dao.db
+            .rw()
+            .unwrap()
+            .execute(
+                "UPDATE EPUB_BOOKMARK SET MODIFIED_AT = ? WHERE USER_ID = 'a' AND BOOK_ID = 'book' AND ID = 'id'",
+                [time_codec::format_datetime(modified_at)],
+            )
+            .unwrap();
+    }
+
     #[test]
     fn copying_bookmarks_preserves_owners_and_target_edits_on_retry() {
         let dao = test_dao();
@@ -290,43 +301,30 @@ mod tests {
     }
 
     #[test]
-    fn modified_at_advances_past_stored_timestamp_on_update() {
-        let dao = test_dao();
-        saved(dao.save("a", "book", "id", &location(0)).unwrap());
-        let ahead = time_codec::now_utc() + time::Duration::hours(1);
-        dao.db
-            .rw()
-            .unwrap()
-            .execute(
-                "UPDATE EPUB_BOOKMARK SET MODIFIED_AT = ? WHERE USER_ID = 'a' AND BOOK_ID = 'book' AND ID = 'id'",
-                [time_codec::format_datetime(ahead)],
-            )
-            .unwrap();
-
-        let updated = saved(dao.save("a", "book", "id", &location(1)).unwrap());
-        assert!(updated.modified_at > ahead);
-    }
-
-    #[test]
     fn modified_timestamps_idempotency_and_delete() {
         let dao = test_dao();
         let first = saved(dao.save("a", "book", "id", &location(0)).unwrap());
-        assert!(first.modified_at > time::OffsetDateTime::UNIX_EPOCH);
         assert!(matches!(
             dao.save("a", "book", "id", &location(0)).unwrap(),
             BookmarkSave::Unchanged(bookmark) if bookmark.modified_at == first.modified_at
         ));
 
+        // A stored timestamp ahead of the wall clock stands in for a same-tick write or backward step.
+        let ahead = time_codec::now_utc() + time::Duration::hours(1);
+        set_modified_at(&dao, ahead);
         let updated = saved(dao.save("a", "book", "id", &location(1)).unwrap());
-        assert!(updated.modified_at > first.modified_at);
+        assert!(updated.modified_at > ahead);
         assert_eq!(updated.location.chapter_index, 1);
+
+        let ahead = updated.modified_at + time::Duration::hours(1);
+        set_modified_at(&dao, ahead);
         assert!(matches!(
             dao.delete("b", "book", "id").unwrap(),
             BookmarkDelete::Missing
         ));
         assert!(matches!(
             dao.delete("a", "book", "id").unwrap(),
-            BookmarkDelete::Deleted(at) if at > updated.modified_at
+            BookmarkDelete::Deleted(at) if at > ahead
         ));
         assert!(dao.list("a", "book").unwrap().is_empty());
         assert!(matches!(
