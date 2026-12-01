@@ -90,7 +90,9 @@ pub struct SmartListEvent {
 }
 
 /// Bookmark change metadata: the location stays in the REST response, while SSE
-/// tells the owning user which item changed or disappeared.
+/// tells the owning user which item changed or disappeared. `modified_at` advances
+/// past the previous stored value on updates and deletes so clients can drop
+/// out-of-order events; clients still refetch the list to recover missed events.
 #[derive(Debug, Clone)]
 pub struct EpubBookmarkEvent {
     pub user_id: String,

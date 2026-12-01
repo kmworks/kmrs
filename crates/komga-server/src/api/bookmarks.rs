@@ -11,10 +11,7 @@ use axum::{
     http::StatusCode,
     routing, Json, Router,
 };
-use komga_core::{
-    dto::bookmark::{EpubBookmark, EpubBookmarkLocation},
-    time_codec,
-};
+use komga_core::dto::bookmark::{EpubBookmark, EpubBookmarkLocation};
 use komga_db::dao::{
     book::BookDao,
     bookmark::{BookmarkDao, BookmarkDelete, BookmarkSave},
@@ -100,12 +97,11 @@ async fn delete(
     check_book(&state, &auth, &book_id)?;
     let id = bookmark_id(&id)?;
     let user_id = auth.0.user.id;
-    if matches!(
-        BookmarkDao::new(state.kmrs_db).delete(&user_id, &book_id, &id)?,
-        BookmarkDelete::Deleted
-    ) {
+    if let BookmarkDelete::Deleted(modified_at) =
+        BookmarkDao::new(state.kmrs_db).delete(&user_id, &book_id, &id)?
+    {
         let _ = state.events.send(DomainEvent::EpubBookmarkDeleted(
-            EpubBookmarkEvent::deleted(user_id, book_id, id, time_codec::now_utc()),
+            EpubBookmarkEvent::deleted(user_id, book_id, id, modified_at),
         ));
     }
     Ok(StatusCode::NO_CONTENT)

@@ -19,8 +19,21 @@ pub enum BookmarkSave {
 
 #[derive(Debug)]
 pub enum BookmarkDelete {
-    Deleted,
+    Deleted(time::OffsetDateTime),
     Missing,
+}
+
+/// Wall-clock reads can tie within one clock tick or step backwards; clients use
+/// `modifiedAt` to discard stale events, so each accepted change must advance it.
+/// One millisecond stays observable to clients that parse timestamps at millisecond precision.
+fn next_modified_at(
+    now: time::OffsetDateTime,
+    previous: Option<time::OffsetDateTime>,
+) -> time::OffsetDateTime {
+    match previous {
+        Some(previous) if now <= previous => previous + time::Duration::milliseconds(1),
+        _ => now,
+    }
 }
 
 fn read_row(book_id: &str, row: &Row<'_>) -> rusqlite::Result<EpubBookmark> {
@@ -84,7 +97,10 @@ impl BookmarkDao {
             }
         }
 
-        let modified_at = time_codec::now_utc();
+        let modified_at = next_modified_at(
+            time_codec::now_utc(),
+            existing.as_ref().map(|bookmark| bookmark.modified_at),
+        );
         let location_json = serde_json::to_string(location).map_err(std::io::Error::other)?;
         tx.execute(
             "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION, MODIFIED_AT) \
@@ -114,17 +130,22 @@ impl BookmarkDao {
     }
 
     pub fn delete(&self, user_id: &str, book_id: &str, id: &str) -> Result<BookmarkDelete> {
-        let mut conn = self.db.rw()?;
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if Self::find_on(&tx, user_id, book_id, id)?.is_none() {
+        let conn = self.db.rw()?;
+        let deleted_at = conn
+            .query_row(
+                "DELETE FROM EPUB_BOOKMARK WHERE USER_ID = ? AND BOOK_ID = ? AND ID = ? \
+                 RETURNING MODIFIED_AT",
+                [user_id, book_id, id],
+                |row| super::get_datetime(row, 0),
+            )
+            .optional()?;
+        let Some(deleted_at) = deleted_at else {
             return Ok(BookmarkDelete::Missing);
-        }
-        tx.execute(
-            "DELETE FROM EPUB_BOOKMARK WHERE USER_ID = ? AND BOOK_ID = ? AND ID = ?",
-            [user_id, book_id, id],
-        )?;
-        tx.commit()?;
-        Ok(BookmarkDelete::Deleted)
+        };
+        Ok(BookmarkDelete::Deleted(next_modified_at(
+            time_codec::now_utc(),
+            Some(deleted_at),
+        )))
     }
 
     fn find_on(
@@ -269,6 +290,24 @@ mod tests {
     }
 
     #[test]
+    fn modified_at_advances_past_stored_timestamp_on_update() {
+        let dao = test_dao();
+        saved(dao.save("a", "book", "id", &location(0)).unwrap());
+        let ahead = time_codec::now_utc() + time::Duration::hours(1);
+        dao.db
+            .rw()
+            .unwrap()
+            .execute(
+                "UPDATE EPUB_BOOKMARK SET MODIFIED_AT = ? WHERE USER_ID = 'a' AND BOOK_ID = 'book' AND ID = 'id'",
+                [time_codec::format_datetime(ahead)],
+            )
+            .unwrap();
+
+        let updated = saved(dao.save("a", "book", "id", &location(1)).unwrap());
+        assert!(updated.modified_at > ahead);
+    }
+
+    #[test]
     fn modified_timestamps_idempotency_and_delete() {
         let dao = test_dao();
         let first = saved(dao.save("a", "book", "id", &location(0)).unwrap());
@@ -279,7 +318,7 @@ mod tests {
         ));
 
         let updated = saved(dao.save("a", "book", "id", &location(1)).unwrap());
-        assert!(updated.modified_at >= first.modified_at);
+        assert!(updated.modified_at > first.modified_at);
         assert_eq!(updated.location.chapter_index, 1);
         assert!(matches!(
             dao.delete("b", "book", "id").unwrap(),
@@ -287,7 +326,7 @@ mod tests {
         ));
         assert!(matches!(
             dao.delete("a", "book", "id").unwrap(),
-            BookmarkDelete::Deleted
+            BookmarkDelete::Deleted(at) if at > updated.modified_at
         ));
         assert!(dao.list("a", "book").unwrap().is_empty());
         assert!(matches!(

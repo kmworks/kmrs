@@ -2422,6 +2422,75 @@ mod tests {
         assert_eq!(json(&bytes), serde_json::json!([]));
     }
 
+    #[tokio::test]
+    async fn epub_bookmark_events_carry_monotonic_modified_at() {
+        let state = test_state_with_settings();
+        seed_library(&state.db, "lib");
+        seed_series(&state.db, "s", "lib");
+        seed_book(&state.db, "b", "s", "lib", "file:/book.epub");
+        seed_user(&state.db, "a@example.org", "pw", false);
+        let mut events = state.events.subscribe();
+        let app = test_router(state.clone());
+        let a = basic("a@example.org", "pw");
+        let item = "/api/v1/books/b/bookmarks/550e8400-e29b-41d4-a716-446655440000";
+        let mut body = serde_json::json!({
+            "chapterIndex": 2, "chapterHref": "Text/chapter3.xhtml",
+            "chapterFraction": 0.5, "totalProgression": 0.2,
+            "chapterTitle": "Chapter 3", "createdAt": "2026-11-26T10:00:00Z"
+        });
+
+        let (status, _, _) = call(&app, "PUT", item, Some(&a), Some(body.to_string())).await;
+        assert_eq!(status, StatusCode::OK);
+        let crate::events::DomainEvent::EpubBookmarkAdded(added) = events.try_recv().unwrap()
+        else {
+            panic!("expected EpubBookmarkAdded");
+        };
+
+        // Simulate a stored timestamp ahead of the wall clock (same clock tick or backward step).
+        let ahead = time_codec::now_utc() + time::Duration::hours(1);
+        state
+            .kmrs_db
+            .rw()
+            .unwrap()
+            .execute(
+                "UPDATE EPUB_BOOKMARK SET MODIFIED_AT = ? WHERE USER_ID = ? AND BOOK_ID = 'b'",
+                rusqlite::params![time_codec::format_datetime(ahead), added.user_id],
+            )
+            .unwrap();
+
+        body["chapterIndex"] = serde_json::json!(3);
+        let (status, _, bytes) = call(&app, "PUT", item, Some(&a), Some(body.to_string())).await;
+        assert_eq!(status, StatusCode::OK);
+        let updated_at =
+            time_codec::parse_datetime_utc(json(&bytes)["modifiedAt"].as_str().unwrap()).unwrap();
+        assert!(updated_at > ahead);
+        let crate::events::DomainEvent::EpubBookmarkChanged(changed) = events.try_recv().unwrap()
+        else {
+            panic!("expected EpubBookmarkChanged");
+        };
+        assert_eq!(changed.modified_at, updated_at);
+
+        let ahead = updated_at + time::Duration::hours(1);
+        state
+            .kmrs_db
+            .rw()
+            .unwrap()
+            .execute(
+                "UPDATE EPUB_BOOKMARK SET MODIFIED_AT = ? WHERE USER_ID = ? AND BOOK_ID = 'b'",
+                rusqlite::params![time_codec::format_datetime(ahead), added.user_id],
+            )
+            .unwrap();
+        assert_eq!(
+            call(&app, "DELETE", item, Some(&a), None).await.0,
+            StatusCode::NO_CONTENT
+        );
+        let crate::events::DomainEvent::EpubBookmarkDeleted(deleted) = events.try_recv().unwrap()
+        else {
+            panic!("expected EpubBookmarkDeleted");
+        };
+        assert!(deleted.modified_at > ahead);
+    }
+
     fn test_router(state: AppState) -> Router {
         Router::new()
             .merge(router())

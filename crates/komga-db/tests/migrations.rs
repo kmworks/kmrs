@@ -278,6 +278,43 @@ fn epub_bookmark_modified_at_migration_backfills_existing_rows() {
 }
 
 #[test]
+fn epub_bookmark_modified_at_migration_tolerates_missing_created_at() {
+    let conn = Connection::open_in_memory().unwrap();
+    let before: Vec<_> = kmrs_migrations()
+        .into_iter()
+        .filter(|migration| {
+            !matches!(migration, komga_db::migrate::Migration::Sql(sql) if sql.file_name == "V20261201120000__epub_bookmark_modified_at.sql")
+        })
+        .collect();
+    Migrator::new(&before, Placeholders::default())
+        .migrate(&conn)
+        .unwrap();
+    conn.execute(
+        "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) VALUES ('u1', 'b1', 'bookmark1', '{}')",
+        [],
+    )
+    .unwrap();
+
+    Migrator::new(&kmrs_migrations(), Placeholders::default())
+        .migrate(&conn)
+        .unwrap();
+    let modified_at: String = conn
+        .query_row("SELECT MODIFIED_AT FROM EPUB_BOOKMARK", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(modified_at, "1970-01-01T00:00:00Z");
+    let index_count: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'EPUB_BOOKMARK_BOOK_ID'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(index_count, 1);
+}
+
+#[test]
 fn sessions_db_migrations() {
     let conn = Connection::open_in_memory().unwrap();
     let migrations = sessions_migrations();
