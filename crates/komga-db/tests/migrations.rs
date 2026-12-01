@@ -304,14 +304,20 @@ fn epub_bookmark_modified_at_migration_tolerates_missing_created_at() {
         })
         .unwrap();
     assert_eq!(modified_at, "1970-01-01T00:00:00Z");
-    let index_count: i64 = conn
+
+    conn.execute(
+        "INSERT INTO EPUB_BOOKMARK (USER_ID, BOOK_ID, ID, LOCATION) VALUES ('u1', 'b1', 'bookmark2', '{}')",
+        [],
+    )
+    .unwrap();
+    let default_modified_at: String = conn
         .query_row(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'EPUB_BOOKMARK_BOOK_ID'",
+            "SELECT MODIFIED_AT FROM EPUB_BOOKMARK WHERE ID = 'bookmark2'",
             [],
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(index_count, 1);
+    assert!(komga_core::time_codec::parse_datetime_utc(&default_modified_at).is_some());
 }
 
 #[test]
