@@ -441,7 +441,7 @@ fn build(
             refresh_update_item(&refresh_update);
         }
     }));
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| match event.id.0.as_str() {
+    let on_menu_event = move |event: MenuEvent| match event.id.0.as_str() {
         "open" => open_in_browser(port),
         "about" => show_about(port),
         "config" => open(config_dir.as_os_str()),
@@ -511,7 +511,8 @@ fn build(
             refresh_update_item(&update);
         }
         _ => {}
-    }));
+    };
+    MenuEvent::set_event_handler(Some(std::sync::Arc::new(on_menu_event)));
     Ok(item)
 }
 

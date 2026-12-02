@@ -161,7 +161,7 @@ fn to_utc_offset(offset: jiff::tz::Offset) -> time::UtcOffset {
 /// Offset of the system zone in effect at the instant `dt` refers to.
 pub fn system_offset_at(dt: OffsetDateTime) -> time::UtcOffset {
     jiff::Timestamp::from_second(dt.unix_timestamp())
-        .map(|ts| to_utc_offset(ts.to_zoned(system_time_zone().clone()).offset()))
+        .map(|ts| to_utc_offset(ts.to_zoned_datetime(system_time_zone().clone()).offset()))
         .unwrap_or(time::UtcOffset::UTC)
 }
 
@@ -179,7 +179,7 @@ pub fn system_offset_for_wall_clock(dt: OffsetDateTime) -> time::UtcOffset {
         0,
     )
     .ok()
-    .and_then(|c| system_time_zone().to_zoned(c).ok())
+    .and_then(|c| system_time_zone().to_zoned_datetime(c).ok())
     .map(|z| to_utc_offset(z.offset()))
     .unwrap_or(time::UtcOffset::UTC)
 }
