@@ -255,7 +255,7 @@ fn run(
     refresh_update_item(&status_update);
 
     let refresh_update = update.clone();
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| match event.id.0.as_str() {
+    let on_menu_event = move |event: MenuEvent| match event.id.0.as_str() {
         "open" => open_in_browser(port),
         "logs" => {
             if let Some(target) = &logs_target {
@@ -294,7 +294,8 @@ fn run(
             refresh_update_item(&update);
         }
         _ => {}
-    }));
+    };
+    MenuEvent::set_event_handler(Some(std::sync::Arc::new(on_menu_event)));
     TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
         refresh_update_item(&refresh_update);
         if let TrayIconEvent::Click {
