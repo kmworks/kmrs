@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, LockSimple, LockSimpleOpen, Minus, Plus } from '@phosphor-icons/react'
@@ -14,7 +14,7 @@ import { TextField } from '@/components/ui/TextField'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { LabelListEditor } from '@/components/admin/users/LabelListEditor'
 import { BatchField, FormErrorBanner, LockToggle, PairListEditor, TextAreaField, TextInput, type Pair, type PairErrors } from './fields'
-import { NotableEntitiesEditor } from './NotableEntitiesEditor'
+import { NotableEntitiesEditor, type NotableEntitiesEditorHandle } from './NotableEntitiesEditor'
 import { isValidIsbn13, isValidUrl, mapViolations } from './validation'
 
 const GENERAL_FIELDS = ['title', 'summary', 'number', 'numberSort', 'releaseDate', 'isbn']
@@ -96,6 +96,7 @@ function SingleBookForm({ book, onClose }: { book: BookDto; onClose: () => void 
   const [isbn, setIsbn] = useState(md.isbn)
   const [authors, setAuthors] = useState<Pair[]>(md.authors.map((a) => ({ a: a.name, b: a.role })))
   const [notableEntities, setNotableEntities] = useState<Pair[]>(md.notableEntities.map((e) => ({ a: e.kind, b: e.name })))
+  const entitiesEditorRef = useRef<NotableEntitiesEditorHandle>(null)
   const [tags, setTags] = useState<string[]>(md.tags)
   const [links, setLinks] = useState<Pair[]>(md.links.map((l) => ({ a: l.label, b: l.url })))
   const [locks, setLocks] = useState({
@@ -114,6 +115,16 @@ function SingleBookForm({ book, onClose }: { book: BookDto; onClose: () => void 
   const toggleLock = (key: LockKey) => setLocks((p) => ({ ...p, [key]: !p[key] }))
   // editing a field locks it, mirroring komga: manual edits are protected from metadata refresh
   const autoLock = (key: LockKey) => setLocks((p) => (p[key] ? p : { ...p, [key]: true }))
+  const commitEntityDrafts = () => {
+    const committed = entitiesEditorRef.current?.commitDrafts()
+    if (!committed) return notableEntities
+    if (committed !== notableEntities) setNotableEntities(committed)
+    return committed
+  }
+  const changeTab = (next: Tab) => {
+    commitEntityDrafts()
+    setTab(next)
+  }
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [pairErrors, setPairErrors] = useState<{ authors: PairErrors; notableEntities: PairErrors; links: PairErrors }>({ authors: {}, notableEntities: {}, links: {} })
   const [formErrors, setFormErrors] = useState<string[]>([])
@@ -157,13 +168,14 @@ function SingleBookForm({ book, onClose }: { book: BookDto; onClose: () => void 
   const submit = (ev: FormEvent) => {
     ev.preventDefault()
     if (save.isPending) return
+    const committedNotableEntities = commitEntityDrafts()
     const e: Record<string, string> = {}
     if (!title.trim()) e.title = t('validation.notBlank')
     if (!number.trim()) e.number = t('validation.notBlank')
     if (!numberSort.trim() || Number.isNaN(Number(numberSort))) e.numberSort = t('validation.number')
     if (isbn.trim() && !isValidIsbn13(isbn)) e.isbn = t('validation.isbn')
     const ae = validatePairs(authors, authorCheck, t('validation.notBlank'))
-    const ne = validatePairs(notableEntities, authorCheck, t('validation.notBlank'))
+    const ne = validatePairs(committedNotableEntities, authorCheck, t('validation.notBlank'))
     const le = validatePairs(links, urlCheck, t('validation.notBlank'))
     setErrors(e)
     setPairErrors({ authors: ae, notableEntities: ne, links: le })
@@ -188,7 +200,7 @@ function SingleBookForm({ book, onClose }: { book: BookDto; onClose: () => void 
       isbnLock: locks.isbn,
       authors: authors.map((p) => ({ name: p.a.trim(), role: p.b.trim() })),
       authorsLock: locks.authors,
-      notableEntities: notableEntities.map((p) => ({ kind: p.a.trim(), name: p.b.trim() })),
+      notableEntities: committedNotableEntities.map((p) => ({ kind: p.a.trim(), name: p.b.trim() })),
       notableEntitiesLock: locks.notableEntities,
       tags,
       tagsLock: locks.tags,
@@ -217,7 +229,7 @@ function SingleBookForm({ book, onClose }: { book: BookDto; onClose: () => void 
             { value: 'links', label: t('tabs.links') },
           ]}
           value={tab}
-          onChange={setTab}
+          onChange={changeTab}
         />
 
         {tab === 'general' && (
@@ -294,9 +306,11 @@ function SingleBookForm({ book, onClose }: { book: BookDto; onClose: () => void 
 
         {tab === 'entities' && (
           <NotableEntitiesEditor
+            ref={entitiesEditorRef}
             label={t('field.notableEntities')}
             pairs={notableEntities}
             onChange={(p) => { setNotableEntities(p); autoLock('notableEntities') }}
+            onDraftEdit={() => autoLock('notableEntities')}
             errors={pairErrors.notableEntities}
             trailing={<LockToggle locked={locks.notableEntities} onChange={() => toggleLock('notableEntities')} label={t('field.notableEntities')} />}
           />
