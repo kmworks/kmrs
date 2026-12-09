@@ -115,6 +115,7 @@ function SingleBookForm({ book, onClose }: { book: BookDto; onClose: () => void 
   const toggleLock = (key: LockKey) => setLocks((p) => ({ ...p, [key]: !p[key] }))
   // editing a field locks it, mirroring komga: manual edits are protected from metadata refresh
   const autoLock = (key: LockKey) => setLocks((p) => (p[key] ? p : { ...p, [key]: true }))
+  // setNotableEntities directly rather than through onChange so an explicit unlock after typing is preserved
   const commitEntityDrafts = () => {
     const committed = entitiesEditorRef.current?.commitDrafts()
     if (!committed) return notableEntities
