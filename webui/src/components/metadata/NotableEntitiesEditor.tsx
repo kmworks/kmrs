@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Plus, X } from '@phosphor-icons/react'
@@ -10,96 +10,121 @@ import { IconButton } from '@/components/ui/IconButton'
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu'
 import { TextInput, type Pair, type PairErrors } from './fields'
 
-/**
- * Per-kind editor for notable entities (komga parity): one combobox per kind, new kinds from
- * the existing kinds or free text. The flat `pairs` (a = kind, b = name) stays the source of
- * truth so server violation indices and the submit mapping keep working unchanged.
- */
-export function NotableEntitiesEditor({
-  label,
-  pairs,
-  onChange,
-  errors,
-  trailing,
-}: {
+interface NotableEntitiesEditorProps {
   label: string
   pairs: Pair[]
   onChange: (pairs: Pair[]) => void
+  onDraftEdit: () => void
   errors?: PairErrors
   /** rendered at the right of the label row (e.g. a LockToggle) */
   trailing?: ReactNode
-}) {
-  const { t } = useTranslation('metadata')
-  const baseId = useId()
-  // captured on mount so the group order does not reshuffle while editing; a kind whose last
-  // name is removed keeps its (empty) group until the tab is left, matching komga
-  const [kinds, setKinds] = useState<string[]>(() => {
-    const out: string[] = []
-    for (const p of pairs) if (!out.includes(p.a)) out.push(p.a)
-    return out
-  })
-
-  const setKindNames = (kind: string, names: string[]) =>
-    onChange([...pairs.filter((p) => p.a !== kind), ...names.map((n) => ({ a: kind, b: n }))])
-
-  const errorsByKind = useMemo(() => {
-    const out = new Map<string, string[]>()
-    for (const [i, row] of Object.entries(errors ?? {})) {
-      const kind = pairs[Number(i)]?.a
-      if (kind === undefined) continue
-      const messages = [row.a, row.b].filter((m): m is string => !!m)
-      if (messages.length > 0) out.set(kind, [...(out.get(kind) ?? []), ...messages])
-    }
-    return out
-  }, [errors, pairs])
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="relative flex items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-ink-2">{label}</span>
-        <div className="flex items-center gap-1">
-          <AddKindControl existing={kinds} onAdd={(k) => setKinds((prev) => [...prev, k])} />
-          {trailing}
-        </div>
-      </div>
-      {kinds.length === 0 && <p className="text-sm text-ink-3">{t('entities.empty')}</p>}
-      {kinds.map((kind, i) => (
-        <div key={kind}>
-          <label htmlFor={`${baseId}-${i}`} className="mb-1 block text-xs text-ink-3">
-            {entityKindLabel(kind)}
-          </label>
-          <KindNamesCombobox
-            inputId={`${baseId}-${i}`}
-            kind={kind}
-            values={pairs.filter((p) => p.a === kind).map((p) => p.b)}
-            onChange={(names) => setKindNames(kind, names)}
-          />
-          {errorsByKind.get(kind)?.map((m, j) => (
-            <p key={j} className="mt-1 text-[13px] text-danger">
-              {m}
-            </p>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
 }
+
+export interface NotableEntitiesEditorHandle {
+  commitDrafts: () => Pair[]
+}
+
+function withKindNames(pairs: Pair[], kind: string, names: string[]): Pair[] {
+  return [...pairs.filter((p) => p.a !== kind), ...names.map((name) => ({ a: kind, b: name }))]
+}
+
+/** Per-kind editor for notable entities: one combobox per kind, with existing and custom kinds. */
+export const NotableEntitiesEditor = forwardRef<NotableEntitiesEditorHandle, NotableEntitiesEditorProps>(
+  function NotableEntitiesEditor({ label, pairs, onChange, onDraftEdit, errors, trailing }, ref) {
+    const { t } = useTranslation('metadata')
+    const baseId = useId()
+    // captured on mount so the group order does not reshuffle while editing; a kind whose last
+    // name is removed keeps its (empty) group until the tab is left, matching komga
+    const [kinds, setKinds] = useState<string[]>(() => {
+      const out: string[] = []
+      for (const p of pairs) if (!out.includes(p.a)) out.push(p.a)
+      return out
+    })
+    const [drafts, setDrafts] = useState<Record<string, string>>({})
+
+    const setKindNames = (kind: string, names: string[]) => onChange(withKindNames(pairs, kind, names))
+
+    // The parent submits through this handle so clicking Save cannot bypass an uncommitted name.
+    const commitDrafts = () => {
+      let next = pairs
+      for (const [kind, draft] of Object.entries(drafts)) {
+        const name = draft.trim()
+        if (!name) continue
+        const names = next.filter((p) => p.a === kind).map((p) => p.b)
+        if (!names.includes(name)) next = withKindNames(next, kind, [...names, name])
+      }
+      if (Object.values(drafts).some((draft) => draft.trim())) setDrafts({})
+      return next
+    }
+    useImperativeHandle(ref, () => ({ commitDrafts }))
+
+    const errorsByKind = useMemo(() => {
+      const out = new Map<string, string[]>()
+      for (const [i, row] of Object.entries(errors ?? {})) {
+        const kind = pairs[Number(i)]?.a
+        if (kind === undefined) continue
+        const messages = [row.a, row.b].filter((m): m is string => !!m)
+        if (messages.length > 0) out.set(kind, [...(out.get(kind) ?? []), ...messages])
+      }
+      return out
+    }, [errors, pairs])
+
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="text-[13px] font-medium text-ink-2">{label}</span>
+          <div className="flex items-center gap-1">
+            <AddKindControl existing={kinds} onAdd={(k) => setKinds((prev) => [...prev, k])} />
+            {trailing}
+          </div>
+        </div>
+        {kinds.length === 0 && <p className="text-sm text-ink-3">{t('entities.empty')}</p>}
+        {kinds.map((kind, i) => (
+          <div key={kind}>
+            <label htmlFor={`${baseId}-${i}`} className="mb-1 block text-xs text-ink-3">
+              {entityKindLabel(kind)}
+            </label>
+            <KindNamesCombobox
+              inputId={`${baseId}-${i}`}
+              kind={kind}
+              values={pairs.filter((p) => p.a === kind).map((p) => p.b)}
+              search={drafts[kind] ?? ''}
+              onSearchChange={(search) => setDrafts((prev) => ({ ...prev, [kind]: search }))}
+              onDraftEdit={onDraftEdit}
+              onChange={(names) => setKindNames(kind, names)}
+            />
+            {errorsByKind.get(kind)?.map((m, j) => (
+              <p key={j} className="mt-1 text-[13px] text-danger">
+                {m}
+              </p>
+            ))}
+          </div>
+        ))}
+      </div>
+    )
+  },
+)
 
 /** Multi-value input for the names of one kind; typing searches the server for existing names. */
 function KindNamesCombobox({
   inputId,
   kind,
   values,
+  search,
+  onSearchChange,
+  onDraftEdit,
   onChange,
 }: {
   inputId: string
   kind: string
   values: string[]
+  search: string
+  onSearchChange: (search: string) => void
+  onDraftEdit: () => void
   onChange: (names: string[]) => void
 }) {
   const { t } = useTranslation('metadata')
   const listId = useId()
-  const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
   // -1 = no suggestion highlighted, Enter then accepts the typed text (free create)
   const [highlight, setHighlight] = useState(-1)
@@ -126,7 +151,7 @@ function KindNamesCombobox({
 
   const add = (name: string) => {
     const v = name.trim()
-    setSearch('')
+    onSearchChange('')
     setHighlight(-1)
     if (v && !values.includes(v)) onChange([...values, v])
   }
@@ -146,7 +171,8 @@ function KindNamesCombobox({
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onChange={(e) => {
-            setSearch(e.target.value)
+            onSearchChange(e.target.value)
+            onDraftEdit()
             setHighlight(-1)
           }}
           onKeyDown={(e) => {
@@ -155,7 +181,7 @@ function KindNamesCombobox({
               e.preventDefault()
               add((highlight >= 0 && suggestions[highlight]) || search)
             } else if (e.key === 'Escape') {
-              setSearch('')
+              onSearchChange('')
               setHighlight(-1)
             } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               if (suggestions.length === 0) return

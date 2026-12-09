@@ -51,7 +51,8 @@ import { DetailSkeleton } from '@/components/detail/DetailSkeleton'
 import { DetailError } from '@/components/detail/DetailError'
 import { DetailChipFlow } from '@/components/detail/DetailChipFlow'
 import { SeriesMetaLine } from '@/components/detail/SeriesMetaLine'
-import { creatorChipItems, genreChipItems, sharingLabelChipItems, tagChipItems } from '@/components/detail/metadataChips'
+import { creatorChipItems, genreChipItems, notableEntityChipGroups, sharingLabelChipItems, tagChipItems } from '@/components/detail/metadataChips'
+import { NotableEntityChipRows } from '@/components/detail/NotableEntityChipRows'
 import { Summary } from '@/components/detail/Summary'
 import { DownloadLink } from '@/components/detail/DownloadLink'
 import { AddToReadListDialog } from '@/components/detail/AddToReadListDialog'
@@ -213,11 +214,12 @@ export function OneshotDetailPage() {
 
   const creatorItems = creatorChipItems(md.publisher, authors, '/series')
   const genreItems = genreChipItems(md.genres)
+  const entityGroups = notableEntityChipGroups(bookMd.notableEntities, '/series', i18n.language)
   // book tags merge into the series flow: a oneshot is one book, so there is nothing to distinguish
   const tagItems = tagChipItems([...new Set([...md.tags, ...bookMd.tags])], '/series', i18n.language)
   const sharingItems = sharingLabelChipItems(md.sharingLabels)
   const links = [...md.links, ...bookMd.links.filter((bl) => !md.links.some((sl) => sl.url === bl.url))]
-  const hasMetadataFlows = genreItems.length + tagItems.length + sharingItems.length > 0
+  const hasMetadataFlows = genreItems.length + entityGroups.length + tagItems.length + sharingItems.length > 0
 
   return (
     <div>
@@ -347,6 +349,7 @@ export function OneshotDetailPage() {
       {hasMetadataFlows && (
         <div className="mt-4 space-y-2">
           <DetailChipFlow items={genreItems} />
+          <NotableEntityChipRows groups={entityGroups} />
           <DetailChipFlow items={tagItems} />
           <DetailChipFlow items={sharingItems} />
         </div>
