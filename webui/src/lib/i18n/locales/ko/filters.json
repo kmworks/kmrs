@@ -97,8 +97,7 @@
     "fileSize": "파일 크기",
     "pages": "페이지",
     "booksCount": "책 수",
-    "random": "무작위",
-    "listOrder": "목록 순서"
+    "random": "무작위"
   },
   "options": {
     "filterPlaceholder": "옵션 필터…",

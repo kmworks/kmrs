@@ -66,9 +66,7 @@ export function BooksGrid({ libraryId }: { libraryId?: string }) {
         onToggleNotableEntity={filters.toggleNotableEntity}
         onQChange={filters.setQ}
         onOpenFilters={() => setDrawerOpen(true)}
-        sortOptions={BOOK_SORT_OPTIONS}
-        sort={sort.current}
-        onSortChange={sort.set}
+        sort={{ options: BOOK_SORT_OPTIONS, value: sort.current, onChange: sort.set }}
         selection={selection}
       />
       {q.isPending ? (

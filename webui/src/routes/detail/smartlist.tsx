@@ -194,9 +194,11 @@ function SmartListContent({ list, isBook }: { list: SmartListDto; isBook: boolea
         onToggleNotableEntity={filters.toggleNotableEntity}
         onQChange={filters.setQ}
         onOpenFilters={() => setDrawerOpen(true)}
-        sortOptions={isBook ? BOOK_SORT_OPTIONS : SERIES_SORT_OPTIONS}
-        sort={sort.current}
-        onSortChange={sort.set}
+        sort={{
+          options: isBook ? BOOK_SORT_OPTIONS : SERIES_SORT_OPTIONS,
+          value: sort.current,
+          onChange: sort.set,
+        }}
         selection={selection}
       />
 

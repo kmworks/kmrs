@@ -83,9 +83,7 @@ export function SeriesGrid({ libraryId }: { libraryId?: string }) {
         onToggleNotableEntity={filters.toggleNotableEntity}
         onQChange={filters.setQ}
         onOpenFilters={() => setDrawerOpen(true)}
-        sortOptions={SERIES_SORT_OPTIONS}
-        sort={sort.current}
-        onSortChange={sort.set}
+        sort={{ options: SERIES_SORT_OPTIONS, value: sort.current, onChange: sort.set }}
         selection={selection}
       />
       <AlphabetBar

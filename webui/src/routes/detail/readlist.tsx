@@ -32,7 +32,7 @@ import { Sentinel } from '@/components/filters/Sentinel'
 import { activeFilterCount, serializeFilters, useBrowseFilters } from '@/components/filters/filterUrl'
 import { serializeSort, useSortState } from '@/components/filters/sort'
 import { buildBookSearch } from '@/components/filters/builders'
-import { BOOK_DETAIL_FILTER_GROUPS, READLIST_BOOK_SORT_OPTIONS, READLIST_DATE_SORT, READLIST_ORDER_SORT } from '@/components/filters/types'
+import { BOOK_DETAIL_FILTER_GROUPS, READLIST_DATE_SORT, READLIST_ORDER_SORT, SERIES_BOOK_SORT_OPTIONS } from '@/components/filters/types'
 import { EditReadListBooks } from '@/components/readlists/EditReadListBooks'
 import { BookPickerDialog } from '@/components/readlists/BookPickerDialog'
 import { PosterManager } from '@/components/metadata/PosterManager'
@@ -140,13 +140,20 @@ export function ReadListDetailPage() {
     },
     enabled: !!readlist,
   })
-  // ordered lists default to their manual order, unordered ones to release date (kmrs behavior)
-  const sort = useSortState('books:readlist', readlist?.ordered ? READLIST_ORDER_SORT : READLIST_DATE_SORT)
+  const ordered = !!readlist?.ordered
+
+  const sort = useSortState('books:readlist', READLIST_DATE_SORT)
+  // manual order is fixed when ordered; unordered read lists ignore leftover list-order preferences
+  const activeSort = ordered
+    ? READLIST_ORDER_SORT
+    : sort.current.property === READLIST_ORDER_SORT.property
+      ? READLIST_DATE_SORT
+      : sort.current
   const search = useMemo(
     () => buildBookSearch(filters.state, undefined, { readListId: { operator: 'is', value: readListId } }),
     [filters.state, readListId],
   )
-  const sortParam = serializeSort(sort.current)
+  const sortParam = serializeSort(activeSort)
   const filterKey = serializeFilters(filters.state)
 
   const booksQuery = useInfiniteQuery({
@@ -207,8 +214,6 @@ export function ReadListDetailPage() {
   const booksTotal = booksQuery.data?.pages[0]?.totalElements
   const continueTarget = continueQuery.data
   const continueRoute = continueTarget ? readRoute(continueTarget) : null
-  // positions only match the badges when viewing the manual order top to bottom
-  const showOrder = readlist.ordered && sort.current.property === 'readList.number' && sort.current.direction === 'asc'
 
   return (
     <div>
@@ -294,9 +299,11 @@ export function ReadListDetailPage() {
             onToggleNotableEntity={filters.toggleNotableEntity}
             onQChange={filters.setQ}
             onOpenFilters={() => setDrawerOpen(true)}
-            sortOptions={READLIST_BOOK_SORT_OPTIONS}
-            sort={sort.current}
-            onSortChange={sort.set}
+            sort={
+              ordered
+                ? { lockedLabel: t('editBooks.manualOrdering') }
+                : { options: SERIES_BOOK_SORT_OPTIONS, value: activeSort, onChange: sort.set }
+            }
             selection={selection}
           />
 
@@ -323,7 +330,7 @@ export function ReadListDetailPage() {
                 {books.map((b, i) => (
                   <div key={b.id} className="relative">
                     <BookCard book={b} showSeries selection={cardSelection(selection, b.id, bookIds)} />
-                    {showOrder && <OrderBadge index={i + 1} />}
+                    {ordered && !selection.active && <OrderBadge index={i + 1} />}
                   </div>
                 ))}
               </MediaGrid>
