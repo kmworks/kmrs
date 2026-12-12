@@ -109,8 +109,7 @@
     "fileSize": "Размер файла",
     "pages": "Страницы",
     "booksCount": "Количество книг",
-    "random": "Случайно",
-    "listOrder": "Порядок списка"
+    "random": "Случайно"
   },
   "options": {
     "filterPlaceholder": "Фильтр вариантов…",

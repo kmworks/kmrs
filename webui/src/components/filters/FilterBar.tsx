@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { Funnel, MagnifyingGlass, X } from '@phosphor-icons/react'
+import { Funnel, ListNumbers, MagnifyingGlass, X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
 import { describeActiveFilters, parseAuthor, parseNotableEntity, type ActiveFilterItem } from './filterUrl'
 import { SortMenu } from './SortMenu'
 import type { AuthorFilter, FilterGroupDef, FilterState, GroupKey, NotableEntityFilter, SortOption, SortState } from './types'
 import { SelectionModeButton } from '@/components/selection/SelectionModeButton'
 import type { Selection } from '@/components/selection/useSelection'
+
+type FilterBarSort =
+  | { options: SortOption[]; value: SortState; onChange: (s: SortState) => void }
+  /** fixed order (e.g. manual list order): shown in place of the sort menu */
+  | { lockedLabel: string }
 
 interface FilterBarProps {
   count?: number
@@ -19,9 +24,7 @@ interface FilterBarProps {
   onToggleNotableEntity: (entity: NotableEntityFilter) => void
   onQChange: (q: string) => void
   onOpenFilters: () => void
-  sortOptions: SortOption[]
-  sort: SortState
-  onSortChange: (s: SortState) => void
+  sort: FilterBarSort
   selection?: Selection
 }
 
@@ -51,9 +54,7 @@ export function FilterBar({
   onToggleNotableEntity,
   onQChange,
   onOpenFilters,
-  sortOptions,
   sort,
-  onSortChange,
   selection,
 }: FilterBarProps) {
   const { t } = useTranslation('filters')
@@ -110,7 +111,14 @@ export function FilterBar({
             </span>
           )}
         </Button>
-        <SortMenu options={sortOptions} value={sort} onChange={onSortChange} />
+        {'lockedLabel' in sort ? (
+          <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] text-ink-3 pointer-coarse:h-10">
+            <ListNumbers className="size-4" />
+            {sort.lockedLabel}
+          </span>
+        ) : (
+          <SortMenu options={sort.options} value={sort.value} onChange={sort.onChange} />
+        )}
         {selection && <SelectionModeButton active={selection.active} onToggle={selection.toggleActive} />}
       </div>
     </div>

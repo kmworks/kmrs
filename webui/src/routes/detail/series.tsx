@@ -419,9 +419,7 @@ export function SeriesDetailPage() {
           onToggleNotableEntity={filters.toggleNotableEntity}
           onQChange={filters.setQ}
           onOpenFilters={() => setDrawerOpen(true)}
-          sortOptions={SERIES_BOOK_SORT_OPTIONS}
-          sort={sort.current}
-          onSortChange={sort.set}
+          sort={{ options: SERIES_BOOK_SORT_OPTIONS, value: sort.current, onChange: sort.set }}
           selection={selection}
         />
         {booksQuery.isPending ? (

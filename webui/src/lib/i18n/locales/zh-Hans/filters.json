@@ -97,8 +97,7 @@
     "fileSize": "文件大小",
     "pages": "页数",
     "booksCount": "书籍数量",
-    "random": "随机",
-    "listOrder": "列表顺序"
+    "random": "随机"
   },
   "options": {
     "filterPlaceholder": "筛选选项…",

@@ -32,9 +32,9 @@ import { serializeSort, useSortState } from '@/components/filters/sort'
 import { buildSeriesSearch } from '@/components/filters/builders'
 import {
   COLLECTION_ORDER_SORT,
-  COLLECTION_SERIES_SORT_OPTIONS,
   SERIES_DEFAULT_SORT,
   SERIES_FILTER_GROUPS,
+  SERIES_SORT_OPTIONS,
 } from '@/components/filters/types'
 import { EditCollectionMembers } from '@/components/collections/EditCollectionMembers'
 import { SeriesPickerDialog } from '@/components/collections/SeriesPickerDialog'
@@ -116,14 +116,20 @@ export function CollectionDetailPage() {
     queryFn: () => collectionsApi.get(collectionId),
   })
   const collection = collectionQuery.data
+  const ordered = !!collection?.ordered
 
-  // ordered collections default to their manual order, unordered ones to title (kmrs behavior)
-  const sort = useSortState('series:collection', collection?.ordered ? COLLECTION_ORDER_SORT : SERIES_DEFAULT_SORT)
+  const sort = useSortState('series:collection', SERIES_DEFAULT_SORT)
+  // manual order is fixed when ordered; unordered collections ignore leftover list-order preferences
+  const activeSort = ordered
+    ? COLLECTION_ORDER_SORT
+    : sort.current.property === COLLECTION_ORDER_SORT.property
+      ? SERIES_DEFAULT_SORT
+      : sort.current
   const search = useMemo(
     () => buildSeriesSearch(filters.state, undefined, { collectionId: { operator: 'is', value: collectionId } }),
     [filters.state, collectionId],
   )
-  const sortParam = serializeSort(sort.current)
+  const sortParam = serializeSort(activeSort)
   const filterKey = serializeFilters(filters.state)
 
   const seriesQuery = useInfiniteQuery({
@@ -187,8 +193,6 @@ export function CollectionDetailPage() {
   const allSeries = seriesQuery.data?.pages.flatMap((p) => p.content) ?? []
   const loadedIds = allSeries.map((s) => s.id)
   const seriesTotal = seriesQuery.data?.pages[0]?.totalElements
-  // positions only match the badges when viewing the manual order top to bottom
-  const showOrder = collection.ordered && sort.current.property === 'collection.number' && sort.current.direction === 'asc'
 
   return (
     <div>
@@ -244,9 +248,11 @@ export function CollectionDetailPage() {
             onToggleNotableEntity={filters.toggleNotableEntity}
             onQChange={filters.setQ}
             onOpenFilters={() => setDrawerOpen(true)}
-            sortOptions={COLLECTION_SERIES_SORT_OPTIONS}
-            sort={sort.current}
-            onSortChange={sort.set}
+            sort={
+              ordered
+                ? { lockedLabel: t('editBooks.manualOrdering') }
+                : { options: SERIES_SORT_OPTIONS, value: activeSort, onChange: sort.set }
+            }
             selection={selection}
           />
 
@@ -273,7 +279,7 @@ export function CollectionDetailPage() {
                 {allSeries.map((s, i) => (
                   <div key={s.id} className="relative">
                     <SeriesCard series={s} selection={cardSelection(selection, s.id, loadedIds)} />
-                    {showOrder && <OrderBadge index={i + 1} />}
+                    {ordered && !selection.active && <OrderBadge index={i + 1} />}
                   </div>
                 ))}
               </MediaGrid>

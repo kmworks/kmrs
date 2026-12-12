@@ -101,8 +101,7 @@
     "fileSize": "File size",
     "pages": "Pages",
     "booksCount": "Books count",
-    "random": "Random",
-    "listOrder": "List order"
+    "random": "Random"
   },
   "options": {
     "filterPlaceholder": "Filter options…",

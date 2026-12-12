@@ -30,9 +30,7 @@ export function defaultDirection(property: string): 'asc' | 'desc' {
     property === 'name' ||
     property === 'series' ||
     property === 'url' ||
-    property === 'metadata.numberSort' ||
-    property === 'readList.number' ||
-    property === 'collection.number'
+    property === 'metadata.numberSort'
     ? 'asc'
     : 'desc'
 }

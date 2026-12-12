@@ -101,8 +101,7 @@
     "fileSize": "Dateigröße",
     "pages": "Seiten",
     "booksCount": "Buchanzahl",
-    "random": "Zufällig",
-    "listOrder": "Listenreihenfolge"
+    "random": "Zufällig"
   },
   "options": {
     "filterPlaceholder": "Optionen filtern…",
