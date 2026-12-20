@@ -42,17 +42,6 @@ sed "s/@VERSION@/$VERSION/g" "$SCRIPT_DIR/Info.plist" >"$APP/Contents/Info.plist
 plutil -lint "$APP/Contents/Info.plist"
 
 WORK="$(mktemp -d)"
-PDFIUM_DIR="$WORK/pdfium"
-mkdir -p "$PDFIUM_DIR"
-curl -fsSL "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8125/pdfium-mac-arm64.tgz" -o "$WORK/pdfium.tgz"
-tar -xzf "$WORK/pdfium.tgz" -C "$PDFIUM_DIR"
-cp "$PDFIUM_DIR/lib/libpdfium.dylib" "$APP/Contents/MacOS/"
-cp -R "$PDFIUM_DIR/licenses" "$APP/Contents/Resources/PDFium"
-cp "$PDFIUM_DIR/LICENSE" "$APP/Contents/Resources/PDFium/"
-install_name_tool -id @executable_path/libpdfium.dylib "$APP/Contents/MacOS/libpdfium.dylib"
-
-
-WORK="$(mktemp -d)"
 ICONSET="$OUTDIR/KMServer.iconset"
 rm -rf "$ICONSET"
 mkdir -p "$ICONSET"
@@ -73,8 +62,6 @@ trap 'rm -rf "$WORK"' EXIT
 : "${APPLE_API_ISSUER:?required}"
 IDENTITY="$(jq -er 'first(.[] | select(.name | startswith("Developer ID Application:")) | .hash)' <<<"$SIGNING_IDENTITIES")"
 
-# The app and its runtime libraries must share one Developer ID team.
-codesign --force --options runtime --timestamp --sign "$IDENTITY" --keychain "$SIGNING_KEYCHAIN" "$APP/Contents/MacOS/libpdfium.dylib"
 codesign --force --options runtime --timestamp --sign "$IDENTITY" --keychain "$SIGNING_KEYCHAIN" "$APP/Contents/MacOS/kmrs"
 codesign --force --options runtime --timestamp --sign "$IDENTITY" --keychain "$SIGNING_KEYCHAIN" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"

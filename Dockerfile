@@ -7,24 +7,19 @@
 # The web UI is already embedded in the binary (rust-embed over webui/dist).
 
 # Runs on the build platform, so no emulation is ever needed: downloads
-# libpdfium (a lazy runtime dependency for PDF support; kmrs looks it up next
-# to the executable) and kepubify (EPUB -> KEPUB conversion for Kobo sync,
-# same as the komga image), and prepares the mount points for the target stage.
+# kepubify (EPUB -> KEPUB conversion for Kobo sync, same as the komga image)
+# and prepares the mount points for the target stage.
 FROM --platform=$BUILDPLATFORM debian:trixie-slim AS base
 ARG TARGETARCH
-ARG PDFIUM_TAG=chromium%2F8125
 ARG KEPUBIFY_TAG=v4.0.4
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && case "$TARGETARCH" in \
-      amd64) arch=x64; kepub=64bit ;; \
-      arm64) arch=arm64; kepub=arm64 ;; \
+      amd64) kepub=64bit ;; \
+      arm64) kepub=arm64 ;; \
       *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
-    curl -fsSL "https://github.com/bblanchon/pdfium-binaries/releases/download/$PDFIUM_TAG/pdfium-linux-$arch.tgz" \
-      | tar -xz -C /tmp --strip-components=1 lib/libpdfium.so \
- && test -s /tmp/libpdfium.so \
- && curl -fsSL "https://github.com/pgaskin/kepubify/releases/download/$KEPUBIFY_TAG/kepubify-linux-$kepub" -o /tmp/kepubify \
+    curl -fsSL "https://github.com/pgaskin/kepubify/releases/download/$KEPUBIFY_TAG/kepubify-linux-$kepub" -o /tmp/kepubify \
  && test -s /tmp/kepubify \
  && install -d -m 777 /staging/config /staging/data
 
@@ -43,7 +38,6 @@ ENV KOMGA_CONFIG_DIR=/config \
 COPY --chmod=755 "dist/$TARGETARCH/kmrs" /usr/local/bin/kmrs
 COPY LICENSE NOTICE /usr/local/share/doc/kmrs/
 COPY licenses /usr/local/share/doc/kmrs/licenses/
-COPY --from=base /tmp/libpdfium.so /usr/local/bin/libpdfium.so
 COPY --chmod=755 --from=base /tmp/kepubify /usr/local/bin/kepubify
 # 777 so an arbitrary --user uid:gid can write when nothing is bind-mounted;
 # COPY of a directory preserves the modes set in the base stage

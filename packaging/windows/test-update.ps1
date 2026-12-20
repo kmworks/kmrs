@@ -7,8 +7,6 @@ $source = Join-Path $root 'source'
 New-Item -ItemType Directory -Force -Path $install, $config, $source | Out-Null
 Copy-Item target\debug\kmrs.exe $source
 Copy-Item packaging\windows\kmrs.ico $source
-Copy-Item packaging\windows\pdfium.dll $source
-Copy-Item -Recurse packaging\windows\PDFium $source
 & 'C:\Program Files (x86)\NSIS\makensis.exe' /DVERSION=1.0.0 "/DOUTFILE=$root\setup.exe" packaging\windows\installer.nsi
 if ($LASTEXITCODE -ne 0) { throw 'makensis failed' }
 
@@ -77,17 +75,17 @@ try {
   Stop-TestServer
   $failed = Start-Process $exe -ArgumentList '--config-dir', "`"$config`"" -PassThru
   Wait-Health -Process $failed
-  Move-Item "$install\pdfium.dll" "$root\previous-pdfium.dll"
-  New-Item -ItemType Directory "$install\pdfium.dll" | Out-Null
+  Move-Item "$install\kmrs.ico" "$root\previous-kmrs.ico"
+  New-Item -ItemType Directory "$install\kmrs.ico" | Out-Null
   Wait-Installer "$root\setup.exe" "/S /UPDATEPID=$($failed.Id) /CONFIGDIR=`"$config`" /INSTALLDIR=`"$install`"" 'Failed-update recovery' -StopProcess $failed
-  if (Test-Path "$install\pdfium.dll" -PathType Container) { throw 'installer did not reach the injected file-write failure' }
+  if (Test-Path "$install\kmrs.ico" -PathType Container) { throw 'installer did not reach the injected file-write failure' }
   Wait-Health -Process $failed
   $restored = Get-CimInstance Win32_Process -Filter "Name = 'kmrs.exe'" |
     Where-Object { $_.ExecutablePath -eq $exe -and $_.ProcessId -ne $failed.Id }
   if (-not $restored) { throw 'previous server did not restart after a failed update' }
   if ($restored.CommandLine -notlike "*--config-dir*") { throw 'config-dir was lost during rollback' }
   Wait-Health -Process $restored
-  if (-not (Test-Path "$install\pdfium.dll" -PathType Leaf)) { throw 'previous PDFium was not restored' }
+  if (-not (Test-Path "$install\kmrs.ico" -PathType Leaf)) { throw 'previous icon was not restored' }
   Write-Output 'Windows failed update restored the previous server and configuration'
 } catch {
   Get-ChildItem "$config\logs" -ErrorAction SilentlyContinue |

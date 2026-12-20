@@ -114,13 +114,10 @@ Section "Install"
 	SetOutPath "$INSTDIR"
 	!insertmacro RequireFile "kmrs.exe"
 	!insertmacro RequireFile "kmrs.ico"
-	!insertmacro RequireFile "pdfium.dll"
-	SetOutPath "$INSTDIR\licenses"
-	ClearErrors
-	File /r "PDFium"
-	${If} ${Errors}
-		StrCpy $UpdateFailed 1
-	${EndIf}
+	; Releases that rendered PDFs through PDFium shipped it next to the executable; a
+	; manual reinstall over such an install would otherwise leave it behind for good.
+	Delete "$INSTDIR\pdfium.dll"
+	RMDir /r "$INSTDIR\licenses\PDFium"
 	WriteUninstaller "$INSTDIR\Uninstall.exe"
 	${If} ${Errors}
 		StrCpy $UpdateFailed 1
@@ -142,7 +139,6 @@ SectionEnd
 Section "Uninstall"
 	Delete "$INSTDIR\kmrs.exe"
 	Delete "$INSTDIR\kmrs.ico"
-	Delete "$INSTDIR\pdfium.dll"
 	Delete "$INSTDIR\Uninstall.exe"
 	RMDir /r "$INSTDIR\licenses"
 	RMDir "$INSTDIR"
