@@ -23,7 +23,9 @@ libheif-rs.workspace = true
 # Only for its `prebuilt` feature; `libheif-rs` is the API.
 libheif-sys.workspace = true
 zip = { workspace = true, features = ["bzip2", "deflate64", "lzma", "xz"] }
-pdfium-render.workspace = true
+hayro.workspace = true
+hayro-write.workspace = true
+memmap2.workspace = true
 roxmltree.workspace = true
 scraper.workspace = true
 quick-xml.workspace = true

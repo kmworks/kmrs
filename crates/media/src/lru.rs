@@ -56,27 +56,6 @@ impl<K: Eq + Hash, V> Lru<K, V> {
         })
     }
 
-    /// Returns the cached value, or inserts the freshly created one, evicting the
-    /// least-recently-used entry when over capacity.
-    pub fn get_or_insert_with<E>(
-        &mut self,
-        key: &K,
-        create: impl FnOnce() -> std::result::Result<V, E>,
-    ) -> std::result::Result<&V, E>
-    where
-        K: Clone,
-    {
-        if self.entries.contains_key(key) {
-            self.tick += 1;
-            let entry = self.entries.get_mut(key).expect("contains_key");
-            entry.last_use = self.tick;
-            return Ok(&entry.value);
-        }
-        let value = create()?;
-        self.insert((*key).clone(), value);
-        Ok(&self.entries.get(key).expect("just inserted").value)
-    }
-
     pub fn insert(&mut self, key: K, value: V)
     where
         K: Clone,
@@ -160,22 +139,6 @@ mod tests {
         lru.insert("a", 2);
         assert_eq!(lru.get(&"a"), Some(&2));
         assert_eq!(lru.len(), 1);
-    }
-
-    #[test]
-    fn get_or_insert_creates_once_and_caches() {
-        let mut lru = Lru::new(2);
-        let calls = std::cell::Cell::new(0);
-        for _ in 0..2 {
-            let value = lru
-                .get_or_insert_with(&"a", || {
-                    calls.set(calls.get() + 1);
-                    Ok::<_, std::convert::Infallible>(7)
-                })
-                .unwrap();
-            assert_eq!(*value, 7);
-        }
-        assert_eq!(calls.get(), 1);
     }
 
     #[test]

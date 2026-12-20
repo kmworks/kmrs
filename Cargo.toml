@@ -59,7 +59,7 @@ form_urlencoded = "1"
 image = "0.25.9"
 # Pure Rust decoders for the formats `image` lacks, wired in through its decoding hooks.
 jxl-image-rs-integration = "0.8"
-hayro-jpeg2000 = { version = "0.5", features = ["image"] }
+hayro-jpeg2000 = { version = "0.6", features = ["image"] }
 libheif-rs = { version = "3", default-features = false, features = ["v1_17"] }
 libheif-sys = { version = "5.3", features = ["prebuilt"] }
 moka = { version = "0.12", features = ["future", "sync"] }
@@ -68,10 +68,11 @@ jiff = "1.0"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 roxmltree = "0.21"
 scraper = "0.29"
-# `thread_safe` (default) stays on: pdfium-render 0.9 allows exactly one bindings object
-# per process and serializes every FFI call behind a mutex, so per-thread bindings are
-# impossible; the global PDF document cache in kmrs-media relies on it for Sync
-pdfium-render = "0.9"
+# Pure Rust PDF stack: `hayro` rasterizes, `hayro-write` copies a page into a new
+# document; both share `hayro-syntax`, so upgrade them together.
+hayro = "0.10"
+hayro-write = "0.11"
+memmap2 = "0.9"
 tantivy = "0.27.0"
 tempfile = "3"
 base64 = "0.23"
@@ -104,3 +105,23 @@ strip = "debuginfo"
 # Fork adding the `prebuilt` feature: static libheif, libde265 and dav1d, so no system libheif.
 [patch.crates-io]
 libheif-sys = { git = "https://github.com/kmworks/libheif-sys", rev = "9693ee6d66cfaf48604cc43c6ce70278c66c6997" }
+
+# Unoptimized, the PDF rasterizer takes seconds per 3200 px page, which makes dev
+# servers and the test suite crawl; optimizing just these crates keeps rebuilds cheap.
+[profile.dev.package.vello_cpu]
+opt-level = 3
+
+[profile.dev.package.vello_common]
+opt-level = 3
+
+[profile.dev.package.fearless_simd]
+opt-level = 3
+
+[profile.dev.package.hayro]
+opt-level = 3
+
+[profile.dev.package.hayro-interpret]
+opt-level = 3
+
+[profile.dev.package.hayro-syntax]
+opt-level = 3
