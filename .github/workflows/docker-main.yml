@@ -61,7 +61,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cross
-      - run: cross build --release --target ${{ matrix.target }} -p komga-server --features profiling
+      - run: cross build --release --target ${{ matrix.target }} -p kmrs --features profiling
         env:
           # hermetic liblzma regardless of image contents
           LZMA_API_STATIC: "1"

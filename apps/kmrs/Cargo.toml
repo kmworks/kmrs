@@ -1,0 +1,95 @@
+[package]
+name = "kmrs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "kmrs"
+path = "src/main.rs"
+
+[features]
+profiling = ["kmrs-api/profiling"]
+
+[dependencies]
+kmrs-api.workspace = true
+kmrs-core.workspace = true
+kmrs-db.workspace = true
+kmrs-search.workspace = true
+kmrs-service.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+clap.workspace = true
+image.workspace = true
+libc.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+# ungated on purpose: build.rs decides from CARGO_CFG_TARGET_OS — it runs on the
+# host, so a #[cfg(windows)] guard would never fire when cross-checking
+[build-dependencies]
+embed-resource = "3"
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = { version = "0.27", default-features = false }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Console",
+    "Win32_System_Registry",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tray-icon = { version = "0.27", default-features = false }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "libc",
+    "NSAlert",
+    "NSApplication",
+    "NSAttributedString",
+    "NSColor",
+    "NSEvent",
+    "NSFont",
+    "NSGraphicsContext",
+    "NSMenu",
+    "NSMenuItem",
+    "NSParagraphStyle",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSText",
+    "NSWindow",
+    "NSWorkspace",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSAttributedString",
+    "NSDate",
+    "NSDictionary",
+    "NSGeometry",
+    "NSObject",
+    "NSProcessInfo",
+    "NSRange",
+    "NSString",
+] }
+dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
+objc2-service-management = { version = "0.3", default-features = false, features = [
+    "std",
+    "SMAppService",
+    "objc2",
+    "objc2-foundation",
+] }
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tempfile.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

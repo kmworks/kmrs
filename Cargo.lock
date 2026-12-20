@@ -1907,7 +1907,78 @@ dependencies = [
 ]
 
 [[package]]
-name = "komga-core"
+name = "kmrs"
+version = "0.27.7"
+dependencies = [
+ "anyhow",
+ "axum",
+ "clap",
+ "dispatch2",
+ "embed-resource",
+ "image",
+ "kmrs-api",
+ "kmrs-core",
+ "kmrs-db",
+ "kmrs-search",
+ "kmrs-service",
+ "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-service-management",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tray-icon",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "kmrs-api"
+version = "0.27.7"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "bcrypt",
+ "flate2",
+ "form_urlencoded",
+ "futures-util",
+ "hex",
+ "http-body",
+ "http-body-util",
+ "image",
+ "kmrs-core",
+ "kmrs-db",
+ "kmrs-media",
+ "kmrs-search",
+ "kmrs-service",
+ "md5",
+ "moka",
+ "reqwest",
+ "rusqlite",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sysinfo",
+ "tempfile",
+ "tikv-jemalloc-ctl",
+ "tikv-jemallocator",
+ "time",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tower",
+ "tower-http 0.7.1",
+ "tracing",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "kmrs-core"
 version = "0.27.7"
 dependencies = [
  "icu_collator",
@@ -1923,13 +1994,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "komga-db"
+name = "kmrs-db"
 version = "0.27.7"
 dependencies = [
  "crc32fast",
  "flate2",
  "icu_locale",
- "komga-core",
+ "kmrs-core",
  "r2d2",
  "r2d2_sqlite",
  "regex",
@@ -1943,7 +2014,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "komga-media"
+name = "kmrs-media"
 version = "0.27.7"
 dependencies = [
  "anyhow",
@@ -1952,7 +2023,7 @@ dependencies = [
  "icu_locale",
  "image",
  "jxl-image-rs-integration",
- "komga-core",
+ "kmrs-core",
  "libheif-rs",
  "libheif-sys",
  "md5",
@@ -1974,10 +2045,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "komga-search"
+name = "kmrs-search"
 version = "0.27.7"
 dependencies = [
- "komga-core",
+ "kmrs-core",
  "tantivy",
  "tempfile",
  "thiserror",
@@ -1986,7 +2057,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "komga-server"
+name = "kmrs-service"
 version = "0.27.7"
 dependencies = [
  "anyhow",
@@ -1996,30 +2067,20 @@ dependencies = [
  "bcrypt",
  "clap",
  "crc32fast",
- "dispatch2",
- "embed-resource",
- "flate2",
  "form_urlencoded",
  "futures-util",
  "hex",
- "http-body",
  "http-body-util",
  "image",
  "ipnet",
- "komga-core",
- "komga-db",
- "komga-media",
- "komga-search",
- "libc",
+ "kmrs-core",
+ "kmrs-db",
+ "kmrs-media",
+ "kmrs-search",
  "md5",
  "moka",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "objc2-service-management",
  "reqwest",
  "rusqlite",
- "rust-embed",
  "scraper",
  "semver",
  "serde",
@@ -2029,21 +2090,14 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "thiserror",
- "tikv-jemalloc-ctl",
- "tikv-jemallocator",
  "time",
  "tokio",
  "tokio-stream",
- "tokio-util",
  "toml",
- "tower",
- "tower-http 0.7.1",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
- "tray-icon",
  "uuid",
- "windows-sys 0.61.2",
  "zip",
 ]
 
@@ -5197,7 +5251,7 @@ name = "xtask"
 version = "0.27.7"
 dependencies = [
  "anyhow",
- "komga-db",
+ "kmrs-db",
  "rusqlite",
 ]
 

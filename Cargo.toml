@@ -1,13 +1,6 @@
 [workspace]
 resolver = "2"
-members = [
-    "crates/komga-core",
-    "crates/komga-db",
-    "crates/komga-media",
-    "crates/komga-search",
-    "crates/komga-server",
-    "xtask",
-]
+members = ["crates/*", "apps/*", "xtask"]
 
 [workspace.package]
 version = "0.27.7"
@@ -16,6 +9,12 @@ license = "MIT"
 repository = "https://github.com/kmworks/kmrs"
 
 [workspace.dependencies]
+kmrs-core = { path = "crates/core" }
+kmrs-db = { path = "crates/db" }
+kmrs-media = { path = "crates/media" }
+kmrs-search = { path = "crates/search" }
+kmrs-service = { path = "crates/service" }
+kmrs-api = { path = "crates/api" }
 # async runtime
 tokio = { version = "1", features = ["full"] }
 # http
@@ -71,19 +70,31 @@ roxmltree = "0.21"
 scraper = "0.29"
 # `thread_safe` (default) stays on: pdfium-render 0.9 allows exactly one bindings object
 # per process and serializes every FFI call behind a mutex, so per-thread bindings are
-# impossible; the global PDF document cache in komga-media relies on it for Sync
+# impossible; the global PDF document cache in kmrs-media relies on it for Sync
 pdfium-render = "0.9"
 tantivy = "0.27.0"
-# opt-in heap profiling (komga-server `profiling` feature)
+tempfile = "3"
+base64 = "0.23"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json", "gzip", "stream"] }
+tokio-stream = "0.1"
+futures-util = "0.3"
+http-body-util = "0.1"
+semver = "1"
+async-trait = "0.1"
+# opt-in heap profiling (`profiling` feature of apps/kmrs)
 tikv-jemallocator = { version = "0.6", features = ["profiling"] }
 tikv-jemalloc-ctl = { version = "0.6", features = ["profiling"] }
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
 
 [profile.release]
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
 
-# release + line tables: heap profiles (komga-server `profiling` feature) are symbolized
+# release + line tables: heap profiles (`profiling` feature of apps/kmrs) are symbolized
 # against the binary, which `strip = "symbols"` would gut
 [profile.profiling]
 inherits = "release"

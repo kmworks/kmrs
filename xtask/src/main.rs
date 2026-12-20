@@ -69,15 +69,15 @@ fn sync_migrations() -> Result<()> {
     for (java_dir, rust_dir) in [
         (
             komga_repo.join("komga/src/flyway/resources/db/migration/sqlite"),
-            root.join("crates/komga-db/migrations"),
+            root.join("crates/db/migrations"),
         ),
         (
             komga_repo.join("komga/src/flyway/resources/tasks/migration/sqlite"),
-            root.join("crates/komga-db/migrations_tasks"),
+            root.join("crates/db/migrations_tasks"),
         ),
         (
             komga_repo.join("komga/src/flyway/resources/sessions/migration/sqlite"),
-            root.join("crates/komga-db/migrations_sessions"),
+            root.join("crates/db/migrations_sessions"),
         ),
     ] {
         let java = read_dir_map(&java_dir)?;
@@ -123,11 +123,11 @@ fn sync_migrations() -> Result<()> {
 
 /// Print `<file> <crc32>` for all main-db migrations (default placeholders), for cross-checking against an independent implementation.
 fn dump_checksums() -> Result<()> {
-    let placeholders = komga_db::Placeholders::default();
-    for m in komga_db::main_migrations() {
-        if let komga_db::migrate::Migration::Sql(sql) = m {
+    let placeholders = kmrs_db::Placeholders::default();
+    for m in kmrs_db::main_migrations() {
+        if let kmrs_db::migrate::Migration::Sql(sql) = m {
             let resolved = placeholders.substitute(sql.sql);
-            let checksum = komga_db::migrate::flyway_checksum(&resolved);
+            let checksum = kmrs_db::migrate::flyway_checksum(&resolved);
             println!("{} {}", sql.file_name, checksum);
         }
     }
@@ -138,8 +138,8 @@ fn dump_checksums() -> Result<()> {
 fn dump_schema() -> Result<()> {
     use rusqlite::Connection;
     let conn = Connection::open_in_memory()?;
-    let migrations = komga_db::main_migrations();
-    komga_db::Migrator::new(&migrations, komga_db::Placeholders::default()).migrate(&conn)?;
+    let migrations = kmrs_db::main_migrations();
+    kmrs_db::Migrator::new(&migrations, kmrs_db::Placeholders::default()).migrate(&conn)?;
     let mut stmt = conn.prepare(
     "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name <> 'flyway_schema_history' ORDER BY type, name",
   )?;
