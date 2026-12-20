@@ -2,7 +2,7 @@
 """Differential test: Java komga vs kmrs over the same fixture library.
 
 Usage:
-  python3 diff.py --java-jar <bootJar> --rust-bin <komga-server> [--workdir /tmp/komga-diff] [--skip-start]
+  python3 diff.py --java-jar <bootJar> --rust-bin <kmrs> [--workdir /tmp/komga-diff] [--skip-start]
 
 Starts both servers on the same fixture library (each with its own config dir),
 walks the endpoint list, and diffs status codes, JSON bodies (with volatile

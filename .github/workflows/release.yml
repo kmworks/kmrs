@@ -101,7 +101,7 @@ jobs:
         if: matrix.builder == 'cargo'
       - name: Build (cross)
         if: matrix.builder == 'cross'
-        run: cross build --release --target ${{ matrix.target }} -p komga-server --features profiling
+        run: cross build --release --target ${{ matrix.target }} -p kmrs --features profiling
         env:
           # hermetic liblzma regardless of image contents
           LZMA_API_STATIC: "1"
@@ -110,7 +110,7 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: "debuginfo"
       - name: Build (cargo)
         if: matrix.builder == 'cargo'
-        run: cargo build --release --target ${{ matrix.target }} -p komga-server ${{ matrix.heapprof && '--features profiling' || '' }}
+        run: cargo build --release --target ${{ matrix.target }} -p kmrs ${{ matrix.heapprof && '--features profiling' || '' }}
         env:
           LZMA_API_STATIC: "1"
           RUSTC_WRAPPER: sccache
@@ -191,7 +191,7 @@ jobs:
           New-Item -ItemType Directory -Path packaging/windows/PDFium | Out-Null
           Copy-Item pdfium\LICENSE packaging/windows/PDFium/
           Copy-Item -Recurse pdfium\licenses packaging/windows/PDFium/
-          Copy-Item crates/komga-server/resources/windows/kmrs.ico packaging/windows/kmrs.ico
+          Copy-Item apps/kmrs/resources/windows/kmrs.ico packaging/windows/kmrs.ico
           choco install nsis --no-progress -y
           $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
           if (-not (Test-Path $makensis)) { throw "makensis not found at $makensis" }

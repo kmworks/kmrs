@@ -1,0 +1,69 @@
+[package]
+name = "kmrs-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# jemalloc global allocator + SIGUSR2 heap dumps (src/profiling.rs); profiling builds only
+profiling = ["dep:tikv-jemallocator", "dep:tikv-jemalloc-ctl"]
+
+[dependencies]
+kmrs-core.workspace = true
+kmrs-db.workspace = true
+kmrs-media.workspace = true
+kmrs-search.workspace = true
+kmrs-service.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+axum = { workspace = true, features = ["multipart"] }
+base64.workspace = true
+bcrypt.workspace = true
+flate2.workspace = true
+form_urlencoded.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+http-body = "1"
+image.workspace = true
+md5.workspace = true
+moka.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+# debug-embed: debug builds embed at compile time too — the shipped binary never reads
+# webui/dist at runtime, so the docker smoke test works with a dev-profile build
+rust-embed = { version = "8.12.0", features = ["mime-guess", "debug-embed"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sysinfo.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tokio-util = { version = "0.7", features = ["io"] }
+tower = { workspace = true, features = ["util"] }
+tower-http.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zip.workspace = true
+
+# unix-only: the `profiling` feature is inert on Windows (jemalloc has no MSVC support),
+# so release builds can pass --features profiling to every target
+[target.'cfg(unix)'.dependencies]
+tikv-jemalloc-ctl = { workspace = true, optional = true }
+# The whole process must share one allocator: a prefixed jemalloc would sit next to
+# the system allocator, and one cross-boundary free corrupts the heap. Bundled SQLite
+# binds the unprefixed symbols at static link time, dlopen'd libpdfium via the
+# exported dynamic symbols (.cargo/config.toml adds -rdynamic on linux-gnu).
+# Overriding also routes C-side churn (SQLite, pdfium) through jemalloc's decay —
+# glibc never returns arena-interior free pages, so that churn ratchets RSS.
+# macOS overrides via zone_register, linux-gnu via unprefixed symbols.
+tikv-jemallocator = { workspace = true, optional = true, features = ["override_allocator_on_supported_platforms"] }
+
+[dev-dependencies]
+kmrs-service = { workspace = true, features = ["test-support"] }
+http-body-util.workspace = true
+tempfile.workspace = true

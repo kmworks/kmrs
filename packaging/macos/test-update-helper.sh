@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
 OLD_MODE="${OLD_MODE:-old}"
 STAGED_MODE="${STAGED_MODE:-new}"
-HELPER_SCRIPT="${HELPER_SCRIPT:-$ROOT/crates/komga-server/resources/macos/update-helper.sh}"
+HELPER_SCRIPT="${HELPER_SCRIPT:-$ROOT/apps/kmrs/resources/macos/update-helper.sh}"
 WORK="$(mktemp -d)"
 APP="$WORK/KMServer.app"
 UPDATE_DIR="$WORK/update"

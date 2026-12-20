@@ -1,0 +1,465 @@
+//! Authentication resolution and middleware: tries X-API-Key → Basic → X-Auth-Token/session cookie → remember-me, in that order.
+//! Aligned with `SecurityConfiguration.kt`: successful Basic/remember-me authentication establishes a session (IF_REQUIRED);
+//! any authenticated request with a `remember-me=true` parameter → issue a remember-me cookie.
+//! API-key authentication is stateless like 1.29's `ApiKeyAuthenticationFilter` (request-scoped
+//! `SecurityContext`, no session persistence): every request re-authenticates and no session
+//! cookie/token is issued; successful activity rows are throttled per key
+//! (`ApiKeyActivityThrottle`). `/koreader/**` also accepts the KOReader sync header
+//! `X-Auth-User` (the kosync filter chain's converter).
+
+use axum::extract::{Request, State};
+use axum::http::request::Parts;
+use axum::middleware::Next;
+use axum::response::Response;
+use kmrs_core::model::user::KomgaUser;
+use kmrs_db::dao::user::UserDao;
+use kmrs_service::state::AppState;
+
+pub use kmrs_service::auth::*;
+
+/// Authentication resolution result stored in request extensions.
+#[derive(Clone)]
+pub(crate) struct ResolvedAuth {
+    pub auth: Option<Auth>,
+}
+
+fn parse_basic_authorization(value: &str) -> Option<(String, String)> {
+    use base64::Engine;
+    let encoded = value.strip_prefix("Basic ")?;
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(encoded.trim())
+        .ok()?;
+    let decoded = String::from_utf8(decoded).ok()?;
+    let (email, password) = decoded.split_once(':')?;
+    Some((email.to_string(), password.to_string()))
+}
+
+/// The session's user when it is the one the Basic credentials name, so Basic can skip
+/// re-authentication like Spring's `BasicAuthenticationFilter.authenticationIsRequired`.
+/// The email compares the way the login lookup does (ASCII case-insensitive).
+fn session_matching_basic(
+    state: &AppState,
+    user_dao: &UserDao,
+    session_id: &str,
+    email: &str,
+) -> Option<KomgaUser> {
+    let session = state
+        .sessions
+        .get(session_id)
+        .map_err(|e| tracing::warn!("failed to load session {session_id}: {e}"))
+        .ok()
+        .flatten()?;
+    user_dao
+        .find_by_id(&session.user_id)
+        .ok()
+        .flatten()
+        .filter(|user| user.email.eq_ignore_ascii_case(email))
+}
+
+async fn resolve(
+    state: &AppState,
+    parts: &Parts,
+    session_id: Option<&str>,
+) -> Result<Outcome, PasswordChecksBusy> {
+    let headers = &parts.headers;
+    let user_dao = UserDao::new(state.db.clone());
+
+    // 1. X-API-Key (X-Auth-User on /koreader/**, the KOReader sync chain's header)
+    let api_key_header = if parts.uri.path().starts_with("/koreader/") {
+        headers
+            .get("X-Auth-User")
+            .or_else(|| headers.get("X-API-Key"))
+    } else {
+        headers.get("X-API-Key")
+    };
+    if let Some(key) = api_key_header.and_then(|v| v.to_str().ok()) {
+        // sha512 is the DB lookup hash (Java's TokenEncoder credentials); the XXH3-128 masked hash
+        // is the token's principal name (Java's Hasher), used for the failure activity
+        let hashed = sha512_hex(key.trim());
+        let masked = kmrs_media::hash::compute_hash_bytes(key.trim().as_bytes());
+        return Ok(match user_dao.find_by_api_key(&hashed) {
+            Ok(Some((user, api_key))) => {
+                // LoginListener records user.id/user.email on success; nulls are for failures.
+                // The context is request-scoped (1.29), so every request re-authenticates; no
+                // session is created or marked. Successful rows are throttled per key at
+                // recording time, failures stay per-request.
+                let activity = ActivityDraft {
+                    user_id: Some(api_key.user_id.clone()),
+                    email: Some(user.email.clone()),
+                    api_key_id: Some(api_key.id.clone()),
+                    api_key_comment: Some(api_key.comment),
+                    success: true,
+                    error: None,
+                    source: SOURCE_API_KEY.into(),
+                };
+                Outcome {
+                    auth: Some(Auth {
+                        user: user.clone(),
+                        source: AuthSource::ApiKey,
+                        api_key_id: Some(api_key.id.clone()),
+                        session_id: None,
+                    }),
+                    new_session_id: None,
+                    activity: Some(activity),
+                }
+            }
+            _ => Outcome {
+                auth: None,
+                new_session_id: None,
+                activity: Some(ActivityDraft {
+                    user_id: None,
+                    email: None,
+                    api_key_id: None,
+                    // LoginListener.onFailure stores the masked key as apiKeyComment
+                    api_key_comment: Some(masked),
+                    success: false,
+                    error: Some("Bad credentials".into()),
+                    source: SOURCE_API_KEY.into(),
+                }),
+            },
+        });
+    }
+
+    // 2. Basic
+    if let Some(value) = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    {
+        if let Some((email, password)) = parse_basic_authorization(value) {
+            // a client that sends its session back with Basic keeps that session: no new
+            // session, no bcrypt run and no activity row, as for a plain session request
+            if let Some((session_id, user)) = session_id.and_then(|id| {
+                session_matching_basic(state, &user_dao, id, &email)
+                    .map(|user| (id.to_string(), user))
+            }) {
+                return Ok(Outcome {
+                    auth: Some(Auth {
+                        user,
+                        source: AuthSource::Session,
+                        api_key_id: None,
+                        session_id: Some(session_id),
+                    }),
+                    new_session_id: None,
+                    activity: None,
+                });
+            }
+            let client = crate::http::client_addr::client_ip(parts, &state.config.trusted_proxies);
+            return state.user_auth.authenticate(email, &password, client).await;
+        }
+    }
+
+    Ok(Outcome {
+        auth: None,
+        new_session_id: None,
+        activity: None,
+    })
+}
+
+async fn resolve_session_and_remember(
+    state: &AppState,
+    parts: &Parts,
+    session_id: Option<String>,
+) -> Outcome {
+    let user_dao = UserDao::new(state.db.clone());
+
+    // 3. session (X-Auth-Token header takes precedence over cookie)
+    if let Some(session_id) = session_id {
+        // a store error reads as no session: the request falls through to the
+        // remaining auth methods (fail-closed)
+        match state.sessions.get(&session_id) {
+            Ok(Some(session)) => {
+                if let Ok(Some(user)) = user_dao.find_by_id(&session.user_id) {
+                    return Outcome {
+                        auth: Some(Auth {
+                            user,
+                            source: AuthSource::Session,
+                            api_key_id: None,
+                            session_id: Some(session_id),
+                        }),
+                        new_session_id: None,
+                        activity: None,
+                    };
+                }
+            }
+            Ok(None) => {}
+            Err(e) => tracing::warn!("failed to load session {session_id}: {e}"),
+        }
+    }
+
+    // 4. remember-me cookie
+    if let Some(token) = cookie_value(parts, remember_me::REMEMBER_ME_COOKIE) {
+        let now_millis = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+        if let Ok(Some(key)) = state.settings.get_setting("REMEMBER_ME_KEY") {
+            if let Some(parsed) = remember_me::parse_token(&token) {
+                if let Ok(Some(user)) = user_dao.find_by_email_ignore_case(&parsed.email) {
+                    if remember_me::verify(&parsed, &user, &key, now_millis) {
+                        let activity = ActivityDraft {
+                            user_id: Some(user.id.clone()),
+                            email: Some(user.email.clone()),
+                            api_key_id: None,
+                            api_key_comment: None,
+                            success: true,
+                            error: None,
+                            source: "RememberMe".into(),
+                        };
+                        return Outcome {
+                            new_session_id: state
+                                .sessions
+                                .create(&user.id)
+                                .map_err(|e| {
+                                    tracing::warn!(
+                                        "failed to persist session, continuing without one: {e}"
+                                    )
+                                })
+                                .ok(),
+                            auth: Some(Auth {
+                                user,
+                                source: AuthSource::RememberMe,
+                                api_key_id: None,
+                                session_id: None,
+                            }),
+                            activity: Some(activity),
+                        };
+                    }
+                }
+            }
+        }
+    }
+
+    Outcome {
+        auth: None,
+        new_session_id: None,
+        activity: None,
+    }
+}
+
+pub(crate) fn cookie_value(parts: &Parts, name: &str) -> Option<String> {
+    let header = parts.headers.get(axum::http::header::COOKIE)?;
+    let header = header.to_str().ok()?;
+    for pair in header.split(';') {
+        let pair = pair.trim();
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == name {
+                return Some(v.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Per-request authentication middleware: resolve identity → store in extensions → record authentication activity → attach session/remember-me to the response.
+pub async fn auth_middleware(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let (mut parts, body) = request.into_parts();
+    let session_header = parts
+        .headers
+        .get(SESSION_HEADER_NAME)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let session_cookie = cookie_value(&parts, &state.config.session_cookie.name);
+    let session_via_header = session_header.is_some();
+    let request_secure = crate::http::base_url::request_is_secure(&parts.headers);
+
+    let session_id = session_header.or(session_cookie);
+
+    let mut outcome = match resolve(&state, &parts, session_id.as_deref()).await {
+        Ok(outcome) => outcome,
+        // the limit is server-wide, not this client's, hence 503 and not 429
+        Err(PasswordChecksBusy) => {
+            return Response::builder()
+                .status(axum::http::StatusCode::SERVICE_UNAVAILABLE)
+                .header(axum::http::header::RETRY_AFTER, "1")
+                // reported above, once per interval: not a failure for the request trace
+                .extension(crate::http::request_trace::DeliberateRefusal)
+                .body(axum::body::Body::empty())
+                .unwrap();
+        }
+    };
+    if outcome.auth.is_none() && outcome.activity.is_none() {
+        outcome = resolve_session_and_remember(&state, &parts, session_id.clone()).await;
+    }
+
+    record_activity(&state, &outcome.activity, &parts).await;
+
+    let issue_remember_me = outcome.auth.is_some()
+        && crate::http::pagination::QueryExt::first(
+            &crate::http::pagination::parse_query_multi(parts.uri.query().unwrap_or("")),
+            remember_me::REMEMBER_ME_PARAM,
+        )
+        .map(|v| v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+
+    // the remember-me cookie is built on the request side first (needs the user and settings)
+    let remember_me_cookie = if issue_remember_me {
+        outcome.auth.as_ref().map(|auth| {
+            let settings = state.settings.get();
+            let expiry = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as u64
+                + settings.remember_me_duration.as_millis() as u64;
+            let token = remember_me::encode_token(&auth.user, &settings.remember_me_key, expiry);
+            format!(
+                "{}={}; Path=/; Max-Age={}; HttpOnly; SameSite=Lax",
+                remember_me::REMEMBER_ME_COOKIE,
+                token,
+                settings.remember_me_duration.as_secs(),
+            )
+        })
+    } else {
+        None
+    };
+
+    let new_session_id = outcome.new_session_id.clone();
+    parts.extensions.insert(ResolvedAuth { auth: outcome.auth });
+
+    let request = Request::from_parts(parts, body);
+    let mut response = next.run(request).await;
+
+    // session transport matches the request: if it came via X-Auth-Token → write the header, otherwise write the cookie
+    if let Some(session_id) = new_session_id {
+        if session_via_header {
+            response.headers_mut().insert(
+                axum::http::HeaderName::from_static("x-auth-token"),
+                axum::http::HeaderValue::from_str(&session_id).unwrap(),
+            );
+        } else {
+            append_set_cookie(
+                &mut response,
+                &state
+                    .config
+                    .session_cookie
+                    .set_cookie(&session_id, request_secure),
+            );
+        }
+    }
+
+    if let Some(cookie) = remember_me_cookie {
+        append_set_cookie(&mut response, &cookie);
+    }
+
+    response
+}
+
+/// Records authentication activity (success/failure); persisted asynchronously without blocking the request.
+pub async fn record_activity(
+    state: &AppState,
+    activity: &Option<ActivityDraft>,
+    parts: &axum::http::request::Parts,
+) {
+    let Some(draft) = activity else { return };
+    let ip = crate::http::client_addr::client_ip(parts, &state.config.trusted_proxies)
+        .map(|ip| ip.to_string());
+    let user_agent = parts
+        .headers
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    if draft.success {
+        // API keys throttle per key; password logins per user and device, so a login
+        // from a new device is still recorded right away (key ids are UUIDs, so the
+        // prefixed password keys can't collide with them)
+        let throttle_key = match draft.source.as_str() {
+            SOURCE_API_KEY => draft.api_key_id.clone(),
+            SOURCE_PASSWORD => draft.user_id.as_ref().map(|user_id| {
+                format!(
+                    "password:{user_id}:{}:{}",
+                    ip.as_deref().unwrap_or_default(),
+                    user_agent.as_deref().unwrap_or_default()
+                )
+            }),
+            _ => None,
+        };
+        if let Some(key) = throttle_key {
+            if !state
+                .api_key_activity_throttle
+                .should_record(&key, std::time::Instant::now())
+            {
+                return;
+            }
+        }
+    }
+    let db = state.db.clone();
+    let draft = ActivityDraft {
+        user_id: draft.user_id.clone(),
+        email: draft.email.clone(),
+        api_key_id: draft.api_key_id.clone(),
+        api_key_comment: draft.api_key_comment.clone(),
+        success: draft.success,
+        error: draft.error.clone(),
+        source: draft.source.clone(),
+    };
+    tokio::task::spawn_blocking(move || {
+        let activity = kmrs_core::model::user::AuthenticationActivity {
+            user_id: draft.user_id,
+            email: draft.email,
+            api_key_id: draft.api_key_id,
+            api_key_comment: draft.api_key_comment,
+            ip,
+            user_agent,
+            success: draft.success,
+            error: draft.error,
+            date_time: kmrs_core::time_codec::now_utc(),
+            source: Some(draft.source),
+        };
+        if let Err(e) = kmrs_db::dao::user::UserDao::new(db).insert_activity(&activity) {
+            tracing::warn!("failed to record authentication activity: {e}");
+        }
+    });
+}
+
+pub(crate) fn append_set_cookie(response: &mut Response, cookie: &str) {
+    response.headers_mut().append(
+        axum::http::header::SET_COOKIE,
+        axum::http::HeaderValue::from_str(cookie).unwrap(),
+    );
+}
+
+/// Extracts the authenticated user; unauthenticated → 401 (empty body + WWW-Authenticate).
+pub struct RequireAuth(pub Auth);
+
+impl axum::extract::FromRequestParts<AppState> for RequireAuth {
+    type Rejection = crate::error::ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        _state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        match parts
+            .extensions
+            .get::<ResolvedAuth>()
+            .and_then(|r| r.auth.clone())
+        {
+            Some(auth) => Ok(RequireAuth(auth)),
+            None => Err(crate::error::ApiError::unauthorized()),
+        }
+    }
+}
+
+/// Optional authentication: for anonymous endpoints.
+pub struct MaybeAuth(#[allow(dead_code)] pub Option<Auth>);
+
+impl axum::extract::FromRequestParts<AppState> for MaybeAuth {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        _state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        Ok(MaybeAuth(
+            parts
+                .extensions
+                .get::<ResolvedAuth>()
+                .and_then(|r| r.auth.clone()),
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests;

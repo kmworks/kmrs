@@ -107,13 +107,13 @@ jobs:
           OLD_MODE=restore-fail STAGED_MODE=fail packaging/macos/test-update-helper.sh
       - name: Test Windows shell integration
         if: matrix.os == 'windows-latest'
-        run: cargo test -p komga-server --bin kmrs tray::tests -- --test-threads=1
+        run: cargo test -p kmrs --bin kmrs tray::tests -- --test-threads=1
       - name: Build Windows installer
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
           Copy-Item target\debug\kmrs.exe packaging\windows\kmrs.exe
-          Copy-Item crates\komga-server\resources\windows\kmrs.ico packaging\windows\kmrs.ico
+          Copy-Item apps\kmrs\resources\windows\kmrs.ico packaging\windows\kmrs.ico
           New-Item -ItemType Directory -Path pdfium, packaging\windows\PDFium | Out-Null
           curl.exe -fsSL "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8125/pdfium-win-x64.tgz" -o pdfium.tgz
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -175,7 +175,7 @@ jobs:
           cache-targets: "false"
       - uses: mozilla-actions/sccache-action@v0.0.11
       - uses: ./.github/actions/build-webui
-      - run: cargo build -p komga-server
+      - run: cargo build -p kmrs
         env:
           # hermetic liblzma regardless of runner image contents
           LZMA_API_STATIC: "1"
