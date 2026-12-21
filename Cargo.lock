@@ -2117,7 +2117,7 @@ dependencies = [
 
 [[package]]
 name = "kmrs"
-version = "0.27.7"
+version = "0.28.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2144,7 +2144,7 @@ dependencies = [
 
 [[package]]
 name = "kmrs-api"
-version = "0.27.7"
+version = "0.28.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2188,7 +2188,7 @@ dependencies = [
 
 [[package]]
 name = "kmrs-core"
-version = "0.27.7"
+version = "0.28.0"
 dependencies = [
  "icu_collator",
  "icu_locale",
@@ -2204,7 +2204,7 @@ dependencies = [
 
 [[package]]
 name = "kmrs-db"
-version = "0.27.7"
+version = "0.28.0"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -2224,7 +2224,7 @@ dependencies = [
 
 [[package]]
 name = "kmrs-media"
-version = "0.27.7"
+version = "0.28.0"
 dependencies = [
  "anyhow",
  "flate2",
@@ -2257,7 +2257,7 @@ dependencies = [
 
 [[package]]
 name = "kmrs-search"
-version = "0.27.7"
+version = "0.28.0"
 dependencies = [
  "kmrs-core",
  "tantivy",
@@ -2269,7 +2269,7 @@ dependencies = [
 
 [[package]]
 name = "kmrs-service"
-version = "0.27.7"
+version = "0.28.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5589,7 +5589,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.27.7"
+version = "0.28.0"
 dependencies = [
  "anyhow",
  "kmrs-db",
