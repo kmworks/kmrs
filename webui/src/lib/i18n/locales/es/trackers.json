@@ -1,29 +1,29 @@
 {
   "section": {
-    "title": "Tracking",
-    "add": "Add tracker",
-    "empty": "No trackers linked. Add one to sync your reading progress."
+    "title": "Seguimiento",
+    "add": "Añadir tracker",
+    "empty": "No hay trackers vinculados. Añade uno para sincronizar tu progreso de lectura."
   },
   "row": {
-    "edit": "Edit",
-    "unlink": "Unlink"
+    "edit": "Editar",
+    "unlink": "Desvincular"
   },
   "state": {
-    "loading": "Loading…",
-    "loginRequired": "Login required — open Trackers to connect",
-    "unavailable": "State unavailable",
-    "chapterProgress": "chapter {{read}} / {{total}}",
-    "volumeProgress": "volume {{read}} / {{total}}",
-    "score": "score {{score}}"
+    "loading": "Cargando…",
+    "loginRequired": "Inicio de sesión necesario — abre Trackers para conectar",
+    "unavailable": "Estado no disponible",
+    "chapterProgress": "capítulo {{read}} / {{total}}",
+    "volumeProgress": "tomo {{read}} / {{total}}",
+    "score": "puntuación {{score}}"
   },
   "status": {
-    "none": "Not in list",
-    "reading": "Reading",
-    "planning": "Planning",
-    "completed": "Completed",
-    "paused": "Paused",
-    "dropped": "Dropped",
-    "rereading": "Rereading"
+    "none": "No está en la lista",
+    "reading": "Leyendo",
+    "planning": "Planeado",
+    "completed": "Completado",
+    "paused": "En pausa",
+    "dropped": "Abandonado",
+    "rereading": "Releyendo"
   },
   "provider": {
     "anilist": "AniList",
@@ -33,77 +33,77 @@
   },
   "mode": {
     "auto": "Auto",
-    "chapter": "Chapter",
-    "volume": "Volume"
+    "chapter": "Capítulo",
+    "volume": "Tomo"
   },
   "mediaType": {
     "manga": "Manga",
-    "novel": "Novel"
+    "novel": "Novela"
   },
   "mediaTypeSeries": {
-    "manga": "Manga series",
-    "novel": "Novel series",
-    "other": "Series"
+    "manga": "Serie de manga",
+    "novel": "Serie de novela",
+    "other": "Serie"
   },
   "bindDialog": {
-    "title": "Link a tracker entry",
-    "selectProvider": "Select a platform to search",
-    "searchLabel": "Search",
-    "searchPlaceholder": "Title or entry link",
-    "searchTitles": "Search titles",
-    "noResults": "No results",
-    "fromLinks": "From series links",
-    "tracked": "In your list",
-    "bind": "Link"
+    "title": "Vincular una entrada del tracker",
+    "selectProvider": "Selecciona una plataforma para buscar",
+    "searchLabel": "Buscar",
+    "searchPlaceholder": "Título o enlace de la entrada",
+    "searchTitles": "Buscar títulos",
+    "noResults": "Sin resultados",
+    "fromLinks": "Desde los enlaces de la serie",
+    "tracked": "En tu lista",
+    "bind": "Vincular"
   },
   "editDialog": {
-    "title": "Tracker options",
-    "chapterOffset": "Chapter offset",
-    "chapterOffsetHelper": "Added to the pushed chapter number; volumes never get an offset.",
-    "remoteHeading": "Remote entry",
-    "openRemote": "Open entry",
-    "score": "Score",
-    "chapter": "Chapter",
-    "volume": "Volume"
+    "title": "Opciones del tracker",
+    "chapterOffset": "Desplazamiento de capítulos",
+    "chapterOffsetHelper": "Se suma al número de capítulo enviado; los tomos nunca llevan desplazamiento.",
+    "remoteHeading": "Entrada remota",
+    "openRemote": "Abrir entrada",
+    "score": "Puntuación",
+    "chapter": "Capítulo",
+    "volume": "Tomo"
   },
   "unlinkDialog": {
-    "title": "Unlink tracker",
-    "name": "the {{provider}} binding for this series"
+    "title": "Desvincular tracker",
+    "name": "la vinculación de {{provider}} para esta serie"
   },
   "toast": {
-    "linked": "Tracker linked",
-    "linkFailed": "Failed to link the tracker",
-    "unlinked": "Tracker unlinked",
-    "unlinkFailed": "Failed to unlink the tracker",
-    "saved": "Tracker options saved",
-    "saveFailed": "Failed to save the tracker options",
-    "loggedOut": "Logged out of {{provider}}",
-    "logoutFailed": "Logout failed",
-    "loginSuccess": "Tracker account connected",
-    "loginError": "Tracker login failed",
-    "visibilityFailed": "Failed to save the visibility settings"
+    "linked": "Tracker vinculado",
+    "linkFailed": "No se pudo vincular el tracker",
+    "unlinked": "Tracker desvinculado",
+    "unlinkFailed": "No se pudo desvincular el tracker",
+    "saved": "Opciones del tracker guardadas",
+    "saveFailed": "No se pudieron guardar las opciones del tracker",
+    "loggedOut": "Sesión cerrada en {{provider}}",
+    "logoutFailed": "Error al cerrar sesión",
+    "loginSuccess": "Cuenta del tracker conectada",
+    "loginError": "Error al iniciar sesión en el tracker",
+    "visibilityFailed": "No se pudieron guardar los ajustes de visibilidad"
   },
   "page": {
     "title": "Trackers",
-    "accountsHint": "Click a connected platform to set it as default; click again to clear it.",
-    "connected": "Connected",
-    "defaultBadge": "Default",
-    "toggleDefault": "Toggle {{provider}} as default",
-    "bindingsHeading": "Tracker bindings",
-    "bindingsHint": "Review series bindings by platform or remove them.",
-    "filterAll": "All",
-    "noMatches": "No bindings match this filter.",
-    "pageInfo": "Page {{page}} of {{pages}}",
-    "previous": "Previous",
-    "next": "Next",
-    "visibilityHeading": "Tracker module visibility",
-    "visibilityHint": "The series-detail tracker module only shows in the selected libraries. With none selected, it shows everywhere.",
-    "allLibraries": "All libraries",
-    "addLibrary": "Add library",
-    "removeLibrary": "Remove {{library}}",
-    "offset": "offset {{offset}}",
-    "notLoggedIn": "Not logged in",
-    "login": "Log in",
-    "logout": "Log out"
+    "accountsHint": "Haz clic en una plataforma conectada para marcarla como predeterminada; haz clic de nuevo para quitarla.",
+    "connected": "Conectado",
+    "defaultBadge": "Predeterminado",
+    "toggleDefault": "Alternar {{provider}} como predeterminado",
+    "bindingsHeading": "Vinculaciones del tracker",
+    "bindingsHint": "Revisa las vinculaciones de series por plataforma o elimínalas.",
+    "filterAll": "Todos",
+    "noMatches": "Ninguna vinculación coincide con este filtro.",
+    "pageInfo": "Página {{page}} de {{pages}}",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "visibilityHeading": "Visibilidad del módulo de trackers",
+    "visibilityHint": "El módulo de trackers en la ficha de la serie solo se muestra en las bibliotecas seleccionadas. Si no seleccionas ninguna, se muestra en todas.",
+    "allLibraries": "Todas las bibliotecas",
+    "addLibrary": "Añadir biblioteca",
+    "removeLibrary": "Quitar {{library}}",
+    "offset": "desplazamiento {{offset}}",
+    "notLoggedIn": "Sin iniciar sesión",
+    "login": "Iniciar sesión",
+    "logout": "Cerrar sesión"
   }
 }

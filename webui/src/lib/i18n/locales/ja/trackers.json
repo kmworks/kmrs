@@ -1,29 +1,29 @@
 {
   "section": {
-    "title": "Tracking",
-    "add": "Add tracker",
-    "empty": "No trackers linked. Add one to sync your reading progress."
+    "title": "トラッキング",
+    "add": "トラッカーを追加",
+    "empty": "連携中のトラッカーはありません。追加すると読書の進捗を同期できます。"
   },
   "row": {
-    "edit": "Edit",
-    "unlink": "Unlink"
+    "edit": "編集",
+    "unlink": "連携解除"
   },
   "state": {
-    "loading": "Loading…",
-    "loginRequired": "Login required — open Trackers to connect",
-    "unavailable": "State unavailable",
-    "chapterProgress": "chapter {{read}} / {{total}}",
-    "volumeProgress": "volume {{read}} / {{total}}",
-    "score": "score {{score}}"
+    "loading": "読み込み中…",
+    "loginRequired": "ログインが必要です —「トラッカー」から連携してください",
+    "unavailable": "状態を取得できません",
+    "chapterProgress": "{{read}} / {{total}} 話",
+    "volumeProgress": "{{read}} / {{total}} 巻",
+    "score": "評価 {{score}}"
   },
   "status": {
-    "none": "Not in list",
-    "reading": "Reading",
-    "planning": "Planning",
-    "completed": "Completed",
-    "paused": "Paused",
-    "dropped": "Dropped",
-    "rereading": "Rereading"
+    "none": "リストに未登録",
+    "reading": "読書中",
+    "planning": "読む予定",
+    "completed": "読了",
+    "paused": "一時停止",
+    "dropped": "中断",
+    "rereading": "再読中"
   },
   "provider": {
     "anilist": "AniList",
@@ -32,78 +32,78 @@
     "mangabaka": "MangaBaka"
   },
   "mode": {
-    "auto": "Auto",
-    "chapter": "Chapter",
-    "volume": "Volume"
+    "auto": "自動",
+    "chapter": "話",
+    "volume": "巻"
   },
   "mediaType": {
-    "manga": "Manga",
-    "novel": "Novel"
+    "manga": "マンガ",
+    "novel": "ノベル"
   },
   "mediaTypeSeries": {
-    "manga": "Manga series",
-    "novel": "Novel series",
-    "other": "Series"
+    "manga": "マンガシリーズ",
+    "novel": "ノベルシリーズ",
+    "other": "シリーズ"
   },
   "bindDialog": {
-    "title": "Link a tracker entry",
-    "selectProvider": "Select a platform to search",
-    "searchLabel": "Search",
-    "searchPlaceholder": "Title or entry link",
-    "searchTitles": "Search titles",
-    "noResults": "No results",
-    "fromLinks": "From series links",
-    "tracked": "In your list",
-    "bind": "Link"
+    "title": "トラッカーのエントリを連携",
+    "selectProvider": "検索するプラットフォームを選択",
+    "searchLabel": "検索",
+    "searchPlaceholder": "タイトルまたはエントリのリンク",
+    "searchTitles": "タイトルを検索",
+    "noResults": "結果がありません",
+    "fromLinks": "シリーズのリンクから",
+    "tracked": "リストに登録済み",
+    "bind": "連携"
   },
   "editDialog": {
-    "title": "Tracker options",
-    "chapterOffset": "Chapter offset",
-    "chapterOffsetHelper": "Added to the pushed chapter number; volumes never get an offset.",
-    "remoteHeading": "Remote entry",
-    "openRemote": "Open entry",
-    "score": "Score",
-    "chapter": "Chapter",
-    "volume": "Volume"
+    "title": "トラッカー設定",
+    "chapterOffset": "話数のオフセット",
+    "chapterOffsetHelper": "送信する話数に加算されます。巻数にはオフセットは適用されません。",
+    "remoteHeading": "外部エントリ",
+    "openRemote": "エントリを開く",
+    "score": "評価",
+    "chapter": "話",
+    "volume": "巻"
   },
   "unlinkDialog": {
-    "title": "Unlink tracker",
-    "name": "the {{provider}} binding for this series"
+    "title": "トラッカーの連携解除",
+    "name": "このシリーズの {{provider}} 連携"
   },
   "toast": {
-    "linked": "Tracker linked",
-    "linkFailed": "Failed to link the tracker",
-    "unlinked": "Tracker unlinked",
-    "unlinkFailed": "Failed to unlink the tracker",
-    "saved": "Tracker options saved",
-    "saveFailed": "Failed to save the tracker options",
-    "loggedOut": "Logged out of {{provider}}",
-    "logoutFailed": "Logout failed",
-    "loginSuccess": "Tracker account connected",
-    "loginError": "Tracker login failed",
-    "visibilityFailed": "Failed to save the visibility settings"
+    "linked": "トラッカーを連携しました",
+    "linkFailed": "トラッカーを連携できませんでした",
+    "unlinked": "トラッカーの連携を解除しました",
+    "unlinkFailed": "トラッカーの連携を解除できませんでした",
+    "saved": "トラッカー設定を保存しました",
+    "saveFailed": "トラッカー設定を保存できませんでした",
+    "loggedOut": "{{provider}} からログアウトしました",
+    "logoutFailed": "ログアウトに失敗しました",
+    "loginSuccess": "トラッカーアカウントを連携しました",
+    "loginError": "トラッカーへのログインに失敗しました",
+    "visibilityFailed": "表示設定を保存できませんでした"
   },
   "page": {
-    "title": "Trackers",
-    "accountsHint": "Click a connected platform to set it as default; click again to clear it.",
-    "connected": "Connected",
-    "defaultBadge": "Default",
-    "toggleDefault": "Toggle {{provider}} as default",
-    "bindingsHeading": "Tracker bindings",
-    "bindingsHint": "Review series bindings by platform or remove them.",
-    "filterAll": "All",
-    "noMatches": "No bindings match this filter.",
-    "pageInfo": "Page {{page}} of {{pages}}",
-    "previous": "Previous",
-    "next": "Next",
-    "visibilityHeading": "Tracker module visibility",
-    "visibilityHint": "The series-detail tracker module only shows in the selected libraries. With none selected, it shows everywhere.",
-    "allLibraries": "All libraries",
-    "addLibrary": "Add library",
-    "removeLibrary": "Remove {{library}}",
-    "offset": "offset {{offset}}",
-    "notLoggedIn": "Not logged in",
-    "login": "Log in",
-    "logout": "Log out"
+    "title": "トラッカー",
+    "accountsHint": "連携済みのプラットフォームをクリックするとデフォルトに設定でき、もう一度クリックすると解除できます。",
+    "connected": "連携済み",
+    "defaultBadge": "デフォルト",
+    "toggleDefault": "{{provider}} をデフォルトに切り替え",
+    "bindingsHeading": "トラッカー連携一覧",
+    "bindingsHint": "プラットフォーム別にシリーズの連携を確認・削除できます。",
+    "filterAll": "すべて",
+    "noMatches": "このフィルターに一致する連携はありません。",
+    "pageInfo": "{{page}} / {{pages}} ページ",
+    "previous": "前へ",
+    "next": "次へ",
+    "visibilityHeading": "トラッカーモジュールの表示",
+    "visibilityHint": "シリーズ詳細のトラッカーモジュールは選択したライブラリでのみ表示されます。未選択の場合はすべてのライブラリで表示されます。",
+    "allLibraries": "すべてのライブラリ",
+    "addLibrary": "ライブラリを追加",
+    "removeLibrary": "{{library}} を削除",
+    "offset": "オフセット {{offset}}",
+    "notLoggedIn": "未ログイン",
+    "login": "ログイン",
+    "logout": "ログアウト"
   }
 }

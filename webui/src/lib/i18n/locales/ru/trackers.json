@@ -1,29 +1,29 @@
 {
   "section": {
-    "title": "Tracking",
-    "add": "Add tracker",
-    "empty": "No trackers linked. Add one to sync your reading progress."
+    "title": "Отслеживание",
+    "add": "Добавить трекер",
+    "empty": "Трекеры не привязаны. Добавьте трекер, чтобы синхронизировать прогресс чтения."
   },
   "row": {
-    "edit": "Edit",
-    "unlink": "Unlink"
+    "edit": "Изменить",
+    "unlink": "Отвязать"
   },
   "state": {
-    "loading": "Loading…",
-    "loginRequired": "Login required — open Trackers to connect",
-    "unavailable": "State unavailable",
-    "chapterProgress": "chapter {{read}} / {{total}}",
-    "volumeProgress": "volume {{read}} / {{total}}",
-    "score": "score {{score}}"
+    "loading": "Загрузка…",
+    "loginRequired": "Требуется вход — откройте «Трекеры», чтобы подключиться",
+    "unavailable": "Состояние недоступно",
+    "chapterProgress": "глава {{read}} / {{total}}",
+    "volumeProgress": "том {{read}} / {{total}}",
+    "score": "оценка {{score}}"
   },
   "status": {
-    "none": "Not in list",
-    "reading": "Reading",
-    "planning": "Planning",
-    "completed": "Completed",
-    "paused": "Paused",
-    "dropped": "Dropped",
-    "rereading": "Rereading"
+    "none": "Нет в списке",
+    "reading": "Читаю",
+    "planning": "В планах",
+    "completed": "Прочитано",
+    "paused": "На паузе",
+    "dropped": "Брошено",
+    "rereading": "Перечитываю"
   },
   "provider": {
     "anilist": "AniList",
@@ -32,78 +32,78 @@
     "mangabaka": "MangaBaka"
   },
   "mode": {
-    "auto": "Auto",
-    "chapter": "Chapter",
-    "volume": "Volume"
+    "auto": "Авто",
+    "chapter": "Глава",
+    "volume": "Том"
   },
   "mediaType": {
-    "manga": "Manga",
-    "novel": "Novel"
+    "manga": "Манга",
+    "novel": "Новелла"
   },
   "mediaTypeSeries": {
-    "manga": "Manga series",
-    "novel": "Novel series",
-    "other": "Series"
+    "manga": "Серия манги",
+    "novel": "Серия новелл",
+    "other": "Серия"
   },
   "bindDialog": {
-    "title": "Link a tracker entry",
-    "selectProvider": "Select a platform to search",
-    "searchLabel": "Search",
-    "searchPlaceholder": "Title or entry link",
-    "searchTitles": "Search titles",
-    "noResults": "No results",
-    "fromLinks": "From series links",
-    "tracked": "In your list",
-    "bind": "Link"
+    "title": "Привязать запись трекера",
+    "selectProvider": "Выберите платформу для поиска",
+    "searchLabel": "Поиск",
+    "searchPlaceholder": "Название или ссылка на запись",
+    "searchTitles": "Искать названия",
+    "noResults": "Ничего не найдено",
+    "fromLinks": "Из ссылок серии",
+    "tracked": "В вашем списке",
+    "bind": "Привязать"
   },
   "editDialog": {
-    "title": "Tracker options",
-    "chapterOffset": "Chapter offset",
-    "chapterOffsetHelper": "Added to the pushed chapter number; volumes never get an offset.",
-    "remoteHeading": "Remote entry",
-    "openRemote": "Open entry",
-    "score": "Score",
-    "chapter": "Chapter",
-    "volume": "Volume"
+    "title": "Настройки трекера",
+    "chapterOffset": "Смещение глав",
+    "chapterOffsetHelper": "Добавляется к отправляемому номеру главы; для томов смещение не применяется.",
+    "remoteHeading": "Внешняя запись",
+    "openRemote": "Открыть запись",
+    "score": "Оценка",
+    "chapter": "Глава",
+    "volume": "Том"
   },
   "unlinkDialog": {
-    "title": "Unlink tracker",
-    "name": "the {{provider}} binding for this series"
+    "title": "Отвязать трекер",
+    "name": "привязку {{provider}} для этой серии"
   },
   "toast": {
-    "linked": "Tracker linked",
-    "linkFailed": "Failed to link the tracker",
-    "unlinked": "Tracker unlinked",
-    "unlinkFailed": "Failed to unlink the tracker",
-    "saved": "Tracker options saved",
-    "saveFailed": "Failed to save the tracker options",
-    "loggedOut": "Logged out of {{provider}}",
-    "logoutFailed": "Logout failed",
-    "loginSuccess": "Tracker account connected",
-    "loginError": "Tracker login failed",
-    "visibilityFailed": "Failed to save the visibility settings"
+    "linked": "Трекер привязан",
+    "linkFailed": "Не удалось привязать трекер",
+    "unlinked": "Трекер отвязан",
+    "unlinkFailed": "Не удалось отвязать трекер",
+    "saved": "Настройки трекера сохранены",
+    "saveFailed": "Не удалось сохранить настройки трекера",
+    "loggedOut": "Выполнен выход из {{provider}}",
+    "logoutFailed": "Не удалось выйти",
+    "loginSuccess": "Аккаунт трекера подключён",
+    "loginError": "Не удалось войти в трекер",
+    "visibilityFailed": "Не удалось сохранить настройки видимости"
   },
   "page": {
-    "title": "Trackers",
-    "accountsHint": "Click a connected platform to set it as default; click again to clear it.",
-    "connected": "Connected",
-    "defaultBadge": "Default",
-    "toggleDefault": "Toggle {{provider}} as default",
-    "bindingsHeading": "Tracker bindings",
-    "bindingsHint": "Review series bindings by platform or remove them.",
-    "filterAll": "All",
-    "noMatches": "No bindings match this filter.",
-    "pageInfo": "Page {{page}} of {{pages}}",
-    "previous": "Previous",
-    "next": "Next",
-    "visibilityHeading": "Tracker module visibility",
-    "visibilityHint": "The series-detail tracker module only shows in the selected libraries. With none selected, it shows everywhere.",
-    "allLibraries": "All libraries",
-    "addLibrary": "Add library",
-    "removeLibrary": "Remove {{library}}",
-    "offset": "offset {{offset}}",
-    "notLoggedIn": "Not logged in",
-    "login": "Log in",
-    "logout": "Log out"
+    "title": "Трекеры",
+    "accountsHint": "Нажмите на подключённую платформу, чтобы сделать её основной; нажмите ещё раз, чтобы снять выбор.",
+    "connected": "Подключено",
+    "defaultBadge": "По умолчанию",
+    "toggleDefault": "Переключить {{provider}} по умолчанию",
+    "bindingsHeading": "Привязки трекеров",
+    "bindingsHint": "Просматривайте привязки серий по платформам или удаляйте их.",
+    "filterAll": "Все",
+    "noMatches": "Нет привязок, соответствующих фильтру.",
+    "pageInfo": "Страница {{page}} из {{pages}}",
+    "previous": "Назад",
+    "next": "Вперёд",
+    "visibilityHeading": "Видимость модуля трекеров",
+    "visibilityHint": "Модуль трекеров на странице серии показывается только в выбранных библиотеках. Если ничего не выбрано, он показывается везде.",
+    "allLibraries": "Все библиотеки",
+    "addLibrary": "Добавить библиотеку",
+    "removeLibrary": "Убрать {{library}}",
+    "offset": "смещение {{offset}}",
+    "notLoggedIn": "Не выполнен вход",
+    "login": "Войти",
+    "logout": "Выйти"
   }
 }
